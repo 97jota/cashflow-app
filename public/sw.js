@@ -1,12 +1,12 @@
-const CACHE_NAME = 'mff-shell-v1';
+const CACHE_NAME = 'mff-shell-v2';
 
 const PRECACHE_URLS = [
-  '/',
-  '/index.html',
-  '/manifest.json',
-  '/icon.svg',
-  '/icon-192x192.png',
-  '/icon-512x512.png',
+  './',
+  './index.html',
+  './manifest.json',
+  './icon.svg',
+  './icon-192x192.png',
+  './icon-512x512.png',
 ];
 
 self.addEventListener('install', (event) => {
@@ -60,12 +60,12 @@ self.addEventListener('fetch', (event) => {
         .then((response) => {
           if (response.ok && response.type === 'basic') {
             const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy));
+            caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy));
           }
           return response;
         })
         .catch(async () => {
-          const cached = (await caches.match('/index.html')) || (await caches.match('/'));
+          const cached = (await caches.match('./index.html')) || (await caches.match('./'));
           return cached || Response.error();
         }),
     );
