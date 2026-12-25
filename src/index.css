@@ -49,6 +49,21 @@
   --theme-warning-strong: #fde68a;
   --theme-warning-bg: rgba(245, 158, 11, 0.1);
   --theme-warning-border: rgba(245, 158, 11, 0.3);
+
+  --theme-cal-year-bg: #1e242d;
+  --theme-cal-year-hover: #252d39;
+  --theme-cal-year-accent: rgba(16, 185, 129, 0.55);
+  --theme-cal-year-border: #2f3a4b;
+  --theme-cal-month-bg: #161b22;
+  --theme-cal-month-hover: #1c232d;
+  --theme-cal-month-accent: #334155;
+  --theme-cal-date-bg: #0d1117;
+  --theme-cal-date-hover: #141a23;
+  --theme-cal-date-border: rgba(31, 39, 53, 0.65);
+  --theme-cal-total-bg: #0c241b;
+  --theme-cal-total-hover: #112f24;
+  --theme-cal-total-border: rgba(16, 185, 129, 0.3);
+  --theme-cal-total-label: #34d399;
 }
 
 /* Claro */
@@ -98,6 +113,21 @@
   --theme-warning-strong: #92400e;
   --theme-warning-bg: rgba(245, 158, 11, 0.12);
   --theme-warning-border: rgba(245, 158, 11, 0.35);
+
+  --theme-cal-year-bg: #e2e8f0;
+  --theme-cal-year-hover: #d8e0eb;
+  --theme-cal-year-accent: rgba(16, 185, 129, 0.65);
+  --theme-cal-year-border: #cbd5e1;
+  --theme-cal-month-bg: #f1f5f9;
+  --theme-cal-month-hover: #e8eef5;
+  --theme-cal-month-accent: #cbd5e1;
+  --theme-cal-date-bg: #ffffff;
+  --theme-cal-date-hover: #f8fafc;
+  --theme-cal-date-border: #eef2f6;
+  --theme-cal-total-bg: #ecfdf5;
+  --theme-cal-total-hover: #d1fae5;
+  --theme-cal-total-border: rgba(16, 185, 129, 0.35);
+  --theme-cal-total-label: #047857;
 }
 
 /* AMOLED (pure black) */
@@ -147,6 +177,21 @@
   --theme-warning-strong: #fde68a;
   --theme-warning-bg: rgba(245, 158, 11, 0.1);
   --theme-warning-border: rgba(245, 158, 11, 0.3);
+
+  --theme-cal-year-bg: #121212;
+  --theme-cal-year-hover: #1a1a1a;
+  --theme-cal-year-accent: rgba(16, 185, 129, 0.55);
+  --theme-cal-year-border: #262626;
+  --theme-cal-month-bg: #0a0a0a;
+  --theme-cal-month-hover: #141414;
+  --theme-cal-month-accent: #2a2a2a;
+  --theme-cal-date-bg: #000000;
+  --theme-cal-date-hover: #0f0f0f;
+  --theme-cal-date-border: #141414;
+  --theme-cal-total-bg: #071a12;
+  --theme-cal-total-hover: #0b2419;
+  --theme-cal-total-border: rgba(16, 185, 129, 0.3);
+  --theme-cal-total-label: #34d399;
 }
 
 /* Gris (intermediate slate-neutral) */
@@ -196,6 +241,21 @@
   --theme-warning-strong: #fef08a;
   --theme-warning-bg: rgba(245, 158, 11, 0.14);
   --theme-warning-border: rgba(245, 158, 11, 0.36);
+
+  --theme-cal-year-bg: #39404d;
+  --theme-cal-year-hover: #424a58;
+  --theme-cal-year-accent: rgba(52, 211, 153, 0.6);
+  --theme-cal-year-border: #525c6e;
+  --theme-cal-month-bg: #303641;
+  --theme-cal-month-hover: #383f4b;
+  --theme-cal-month-accent: #596477;
+  --theme-cal-date-bg: #262b33;
+  --theme-cal-date-hover: #2f353f;
+  --theme-cal-date-border: rgba(59, 66, 79, 0.7);
+  --theme-cal-total-bg: #1b322b;
+  --theme-cal-total-hover: #213c34;
+  --theme-cal-total-border: rgba(16, 185, 129, 0.35);
+  --theme-cal-total-label: #34d399;
 }
 
 @theme inline {
@@ -242,6 +302,21 @@
   --color-warning-strong: var(--theme-warning-strong);
   --color-warning-bg: var(--theme-warning-bg);
   --color-warning-border: var(--theme-warning-border);
+
+  --color-cal-year-bg: var(--theme-cal-year-bg);
+  --color-cal-year-hover: var(--theme-cal-year-hover);
+  --color-cal-year-accent: var(--theme-cal-year-accent);
+  --color-cal-year-border: var(--theme-cal-year-border);
+  --color-cal-month-bg: var(--theme-cal-month-bg);
+  --color-cal-month-hover: var(--theme-cal-month-hover);
+  --color-cal-month-accent: var(--theme-cal-month-accent);
+  --color-cal-date-bg: var(--theme-cal-date-bg);
+  --color-cal-date-hover: var(--theme-cal-date-hover);
+  --color-cal-date-border: var(--theme-cal-date-border);
+  --color-cal-total-bg: var(--theme-cal-total-bg);
+  --color-cal-total-hover: var(--theme-cal-total-hover);
+  --color-cal-total-border: var(--theme-cal-total-border);
+  --color-cal-total-label: var(--theme-cal-total-label);
 }
 
 @layer base {

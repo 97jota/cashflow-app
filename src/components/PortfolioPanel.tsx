@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
-import type { BondsCatalog, PortfolioPosition } from '../types';
+import type { BondsCatalog, PortfolioPosition, WholesaleFxRate } from '../types';
 import { formatNominales, parseNumericInput } from '../utils/cashflow';
 import { AddPositionModal } from './AddPositionModal';
 import { AjusteBadge } from './AjusteBadge';
@@ -10,6 +10,7 @@ interface PortfolioPanelProps {
   catalog: BondsCatalog | null;
   positions: PortfolioPosition[];
   isLoading: boolean;
+  wholesaleFx?: WholesaleFxRate | null;
   onAddOrUpdate: (ticker: string, nominales: number, mode: 'add' | 'replace') => void;
   onRemove: (ticker: string) => void;
 }
@@ -18,6 +19,7 @@ export function PortfolioPanel({
   catalog,
   positions,
   isLoading,
+  wholesaleFx = null,
   onAddOrUpdate,
   onRemove,
 }: PortfolioPanelProps) {
@@ -303,6 +305,7 @@ export function PortfolioPanel({
       <AssetCashFlowModal
         position={selectedPositionForModal}
         catalog={catalog}
+        wholesaleFx={wholesaleFx}
         onClose={() => setSelectedTickerForModal(null)}
       />
     </div>

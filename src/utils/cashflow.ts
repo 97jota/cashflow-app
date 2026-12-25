@@ -6,6 +6,7 @@ import type {
   CurrencyTotals,
   PortfolioPosition,
   PortfolioSummary,
+  WholesaleFxRate,
 } from '../types';
 
 const MS_PER_DAY = 86_400_000;
@@ -150,8 +151,12 @@ export function computeCashFlows(
   portfolio: PortfolioPosition[],
   catalog: BondsCatalog | null,
   today: Date = getTodayLocal(),
+  tcActual: number | null = null,
 ): CashFlowRow[] {
   if (!catalog || portfolio.length === 0) return [];
+
+  const hasValidTcActual =
+    typeof tcActual === 'number' && Number.isFinite(tcActual) && tcActual > 0;
 
   const rows: CashFlowRow[] = [];
 
@@ -166,6 +171,13 @@ export function computeCashFlows(
         : 100;
     const factor = position.nominales / base;
     const ajuste = normalizeBondAjuste(bond.ajuste);
+    const hasValidTcBase =
+      typeof bond.tc_base === 'number' &&
+      Number.isFinite(bond.tc_base) &&
+      bond.tc_base > 0;
+    const tcApplied = ajuste === 'DOLLAR_LINKED' && hasValidTcBase && hasValidTcActual;
+    const tcFactor = tcApplied ? tcActual / (bond.tc_base as number) : 1;
+    const totalFactor = factor * tcFactor;
 
     bond.pagos.forEach((pago, index) => {
       const dateObj = parseIsoDateLocal(pago.fecha);
@@ -173,12 +185,12 @@ export function computeCashFlows(
       const daysUntil = diffInDays(today, dateObj);
       if (daysUntil < 0) return;
 
-      const renta = factor * (Number.isFinite(pago.renta) ? pago.renta : 0);
+      const renta = totalFactor * (Number.isFinite(pago.renta) ? pago.renta : 0);
       const amortizacion =
-        factor * (Number.isFinite(pago.amortizacion) ? pago.amortizacion : 0);
+        totalFactor * (Number.isFinite(pago.amortizacion) ? pago.amortizacion : 0);
       const total = renta + amortizacion;
 
-      if (total <= 0) return;
+      if (!Number.isFinite(total) || total <= 0) return;
 
       rows.push({
         id: `${bond.ticker}-${pago.fecha}-${index}`,
@@ -190,6 +202,7 @@ export function computeCashFlows(
         tipo: bond.tipo,
         moneda: bond.moneda || 'USD',
         ajuste,
+        tcApplied,
         nominales: position.nominales,
         renta,
         amortizacion,
@@ -301,4 +314,28 @@ export function formatSyncTimestamp(iso: string): string {
     minute: '2-digit',
     hour12: false,
   }).format(date);
+}
+
+export function formatWholesaleFxRef(fx: WholesaleFxRate | null | undefined): string | null {
+  if (!fx || !Number.isFinite(fx.venta) || fx.venta <= 0) return null;
+  const formattedRate = new Intl.NumberFormat('es-AR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(fx.venta);
+
+  let dateSuffix = '';
+  if (fx.fechaActualizacion) {
+    const parsedDate = new Date(fx.fechaActualizacion);
+    if (!Number.isNaN(parsedDate.getTime())) {
+      const formattedDate = new Intl.DateTimeFormat('es-AR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        timeZone: 'America/Argentina/Buenos_Aires',
+      }).format(parsedDate);
+      dateSuffix = ` (${formattedDate})`;
+    }
+  }
+
+  return `TC mayorista ref.: $${formattedRate}${dateSuffix}`;
 }

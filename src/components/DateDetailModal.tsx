@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
-import type { CashFlowRow } from '../types';
+import type { CashFlowRow, WholesaleFxRate } from '../types';
 import {
   ESTIMATED_PAYMENTS_NOTE,
   formatAmountMaybeEstimated,
@@ -9,6 +9,7 @@ import {
   formatMoneyMaybeEstimated,
   formatNominales,
   formatRelativeDays,
+  formatWholesaleFxRef,
   isVariableAjuste,
 } from '../utils/cashflow';
 import { AjusteBadge } from './AjusteBadge';
@@ -32,10 +33,11 @@ export interface DateGroup {
 
 interface DateDetailModalProps {
   group: DateGroup | null;
+  wholesaleFx?: WholesaleFxRate | null;
   onClose: () => void;
 }
 
-export function DateDetailModal({ group, onClose }: DateDetailModalProps) {
+export function DateDetailModal({ group, wholesaleFx = null, onClose }: DateDetailModalProps) {
   const pointerDownOnBackdropRef = useRef(false);
 
   useEffect(() => {
@@ -63,6 +65,8 @@ export function DateDetailModal({ group, onClose }: DateDetailModalProps) {
 
   const isSoon = group.daysUntil <= 30;
   const formattedDate = formatDateAR(group.fecha);
+  const hasTcApplied = group.rows.some((row) => row.tcApplied);
+  const fxRefLine = hasTcApplied ? formatWholesaleFxRef(wholesaleFx) : null;
   const assetCountLabel =
     group.rows.length === 1 ? '1 activo' : `${group.rows.length} activos`;
 
@@ -150,9 +154,16 @@ export function DateDetailModal({ group, onClose }: DateDetailModalProps) {
             })}
           </div>
           {group.hasEstimated && (
-            <p className="mt-2 text-[11px] text-ink-muted leading-snug">
-              {ESTIMATED_PAYMENTS_NOTE}
-            </p>
+            <div className="mt-2 space-y-0.5">
+              <p className="text-[11px] text-ink-muted leading-snug">
+                {ESTIMATED_PAYMENTS_NOTE}
+              </p>
+              {fxRefLine && (
+                <p className="text-[11px] text-ink-muted leading-snug tabular-nums">
+                  {fxRefLine}
+                </p>
+              )}
+            </div>
           )}
         </div>
 

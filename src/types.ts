@@ -6,12 +6,18 @@ export interface BondPaymentRaw {
   amortizacion: number;
 }
 
+export interface WholesaleFxRate {
+  venta: number;
+  fechaActualizacion: string | null;
+}
+
 export interface BondInfoRaw {
   nombre: string;
   tipo: string;
   moneda: string;
   base_nominales?: number;
   ajuste?: BondAjuste;
+  tc_base?: number;
   pagos: BondPaymentRaw[];
 }
 
@@ -20,10 +26,11 @@ export interface BondsDatasetRaw {
   bonos: Record<string, BondInfoRaw>;
 }
 
-export interface BondData extends Omit<BondInfoRaw, 'base_nominales' | 'ajuste'> {
+export interface BondData extends Omit<BondInfoRaw, 'base_nominales' | 'ajuste' | 'tc_base'> {
   ticker: string;
   base_nominales: number;
   ajuste?: BondAjuste;
+  tc_base?: number;
 }
 
 export interface BondsCatalog {
@@ -48,6 +55,7 @@ export interface CashFlowRow {
   tipo: string;
   moneda: string;
   ajuste?: BondAjuste;
+  tcApplied?: boolean;
   nominales: number;
   renta: number;
   amortizacion: number;

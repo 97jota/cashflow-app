@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
-import type { BondsCatalog, PortfolioPosition } from '../types';
+import type { BondsCatalog, PortfolioPosition, WholesaleFxRate } from '../types';
 import {
   computeCashFlows,
   ESTIMATED_PAYMENTS_NOTE,
@@ -10,6 +10,7 @@ import {
   formatMoneyMaybeEstimated,
   formatNominales,
   formatRelativeDays,
+  formatWholesaleFxRef,
   isVariableAjuste,
 } from '../utils/cashflow';
 import { AjusteBadge } from './AjusteBadge';
@@ -17,12 +18,14 @@ import { AjusteBadge } from './AjusteBadge';
 interface AssetCashFlowModalProps {
   position: PortfolioPosition | null;
   catalog: BondsCatalog | null;
+  wholesaleFx?: WholesaleFxRate | null;
   onClose: () => void;
 }
 
 export function AssetCashFlowModal({
   position,
   catalog,
+  wholesaleFx = null,
   onClose,
 }: AssetCashFlowModalProps) {
   const pointerDownOnBackdropRef = useRef(false);
@@ -52,8 +55,8 @@ export function AssetCashFlowModal({
 
   const rows = useMemo(() => {
     if (!position || !catalog) return [];
-    return computeCashFlows([position], catalog);
-  }, [position, catalog]);
+    return computeCashFlows([position], catalog, undefined, wholesaleFx?.venta ?? null);
+  }, [position, catalog, wholesaleFx]);
 
   const totals = useMemo(() => {
     let renta = 0;
@@ -71,6 +74,8 @@ export function AssetCashFlowModal({
 
   const currency = bond?.moneda || 'USD';
   const isEstimated = isVariableAjuste(bond?.ajuste);
+  const hasTcApplied = rows.some((row) => row.tcApplied);
+  const fxRefLine = hasTcApplied ? formatWholesaleFxRef(wholesaleFx) : null;
   const paymentsLabel = rows.length === 1 ? '1 pago futuro' : `${rows.length} pagos futuros`;
 
   return createPortal(
@@ -247,9 +252,16 @@ export function AssetCashFlowModal({
                 </span>
               </div>
               {isEstimated && (
-                <p className="pt-1 text-[11px] text-ink-muted leading-snug">
-                  {ESTIMATED_PAYMENTS_NOTE}
-                </p>
+                <div className="pt-1 space-y-0.5">
+                  <p className="text-[11px] text-ink-muted leading-snug">
+                    {ESTIMATED_PAYMENTS_NOTE}
+                  </p>
+                  {fxRefLine && (
+                    <p className="text-[11px] text-ink-muted leading-snug tabular-nums">
+                      {fxRefLine}
+                    </p>
+                  )}
+                </div>
               )}
             </div>
           )}

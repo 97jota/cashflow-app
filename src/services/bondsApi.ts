@@ -45,6 +45,13 @@ function normalizeDataset(raw: unknown, fetchedAt: string): BondsCatalog {
           }))
       : [];
 
+    const tcBase =
+      typeof info.tc_base === 'number' &&
+      Number.isFinite(info.tc_base) &&
+      info.tc_base > 0
+        ? info.tc_base
+        : undefined;
+
     bonos[ticker] = {
       ticker,
       nombre: typeof info.nombre === 'string' && info.nombre.trim() ? info.nombre.trim() : ticker,
@@ -55,6 +62,7 @@ function normalizeDataset(raw: unknown, fetchedAt: string): BondsCatalog {
           : 'USD',
       base_nominales: baseNominales,
       ajuste: normalizeBondAjuste(info.ajuste),
+      ...(tcBase !== undefined ? { tc_base: tcBase } : {}),
       pagos,
     };
   }
