@@ -50,19 +50,19 @@
   --theme-warning-bg: rgba(245, 158, 11, 0.1);
   --theme-warning-border: rgba(245, 158, 11, 0.3);
 
-  --theme-cal-year-bg: #1e242d;
-  --theme-cal-year-hover: #252d39;
-  --theme-cal-year-accent: rgba(16, 185, 129, 0.55);
-  --theme-cal-year-border: #2f3a4b;
-  --theme-cal-month-bg: #161b22;
-  --theme-cal-month-hover: #1c232d;
-  --theme-cal-month-accent: #334155;
+  --theme-cal-year-bg: #252d38;
+  --theme-cal-year-hover: #2e3745;
+  --theme-cal-year-accent: #10b981;
+  --theme-cal-year-border: #3a4659;
+  --theme-cal-month-bg: #191f27;
+  --theme-cal-month-hover: #202731;
+  --theme-cal-month-accent: #475569;
   --theme-cal-date-bg: #0d1117;
-  --theme-cal-date-hover: #141a23;
-  --theme-cal-date-border: rgba(31, 39, 53, 0.65);
-  --theme-cal-total-bg: #0c241b;
-  --theme-cal-total-hover: #112f24;
-  --theme-cal-total-border: rgba(16, 185, 129, 0.3);
+  --theme-cal-date-hover: #151b24;
+  --theme-cal-date-border: #1f2735;
+  --theme-cal-total-bg: #103326;
+  --theme-cal-total-hover: #154030;
+  --theme-cal-total-border: rgba(16, 185, 129, 0.5);
   --theme-cal-total-label: #34d399;
 }
 
@@ -114,20 +114,20 @@
   --theme-warning-bg: rgba(245, 158, 11, 0.12);
   --theme-warning-border: rgba(245, 158, 11, 0.35);
 
-  --theme-cal-year-bg: #e2e8f0;
-  --theme-cal-year-hover: #d8e0eb;
-  --theme-cal-year-accent: rgba(16, 185, 129, 0.65);
-  --theme-cal-year-border: #cbd5e1;
-  --theme-cal-month-bg: #f1f5f9;
-  --theme-cal-month-hover: #e8eef5;
-  --theme-cal-month-accent: #cbd5e1;
+  --theme-cal-year-bg: #cbd5e1;
+  --theme-cal-year-hover: #becada;
+  --theme-cal-year-accent: #059669;
+  --theme-cal-year-border: #94a3b8;
+  --theme-cal-month-bg: #e2e8f0;
+  --theme-cal-month-hover: #d8e1eb;
+  --theme-cal-month-accent: #94a3b8;
   --theme-cal-date-bg: #ffffff;
   --theme-cal-date-hover: #f8fafc;
-  --theme-cal-date-border: #eef2f6;
-  --theme-cal-total-bg: #ecfdf5;
-  --theme-cal-total-hover: #d1fae5;
-  --theme-cal-total-border: rgba(16, 185, 129, 0.35);
-  --theme-cal-total-label: #047857;
+  --theme-cal-date-border: #e2e8f0;
+  --theme-cal-total-bg: #d1fae5;
+  --theme-cal-total-hover: #a7f3d0;
+  --theme-cal-total-border: rgba(5, 150, 105, 0.45);
+  --theme-cal-total-label: #065f46;
 }
 
 /* AMOLED (pure black) */
@@ -178,19 +178,19 @@
   --theme-warning-bg: rgba(245, 158, 11, 0.1);
   --theme-warning-border: rgba(245, 158, 11, 0.3);
 
-  --theme-cal-year-bg: #121212;
-  --theme-cal-year-hover: #1a1a1a;
-  --theme-cal-year-accent: rgba(16, 185, 129, 0.55);
-  --theme-cal-year-border: #262626;
-  --theme-cal-month-bg: #0a0a0a;
-  --theme-cal-month-hover: #141414;
-  --theme-cal-month-accent: #2a2a2a;
+  --theme-cal-year-bg: #1e222a;
+  --theme-cal-year-hover: #272c36;
+  --theme-cal-year-accent: #10b981;
+  --theme-cal-year-border: #323846;
+  --theme-cal-month-bg: #101216;
+  --theme-cal-month-hover: #171a20;
+  --theme-cal-month-accent: #3f4654;
   --theme-cal-date-bg: #000000;
-  --theme-cal-date-hover: #0f0f0f;
-  --theme-cal-date-border: #141414;
-  --theme-cal-total-bg: #071a12;
-  --theme-cal-total-hover: #0b2419;
-  --theme-cal-total-border: rgba(16, 185, 129, 0.3);
+  --theme-cal-date-hover: #0d0f12;
+  --theme-cal-date-border: #1a1d24;
+  --theme-cal-total-bg: #0b2a1e;
+  --theme-cal-total-hover: #0f3728;
+  --theme-cal-total-border: rgba(16, 185, 129, 0.5);
   --theme-cal-total-label: #34d399;
 }
 
@@ -242,20 +242,20 @@
   --theme-warning-bg: rgba(245, 158, 11, 0.14);
   --theme-warning-border: rgba(245, 158, 11, 0.36);
 
-  --theme-cal-year-bg: #39404d;
-  --theme-cal-year-hover: #424a58;
-  --theme-cal-year-accent: rgba(52, 211, 153, 0.6);
-  --theme-cal-year-border: #525c6e;
-  --theme-cal-month-bg: #303641;
-  --theme-cal-month-hover: #383f4b;
-  --theme-cal-month-accent: #596477;
-  --theme-cal-date-bg: #262b33;
-  --theme-cal-date-hover: #2f353f;
-  --theme-cal-date-border: rgba(59, 66, 79, 0.7);
-  --theme-cal-total-bg: #1b322b;
-  --theme-cal-total-hover: #213c34;
-  --theme-cal-total-border: rgba(16, 185, 129, 0.35);
-  --theme-cal-total-label: #34d399;
+  --theme-cal-year-bg: #444c5c;
+  --theme-cal-year-hover: #4f5869;
+  --theme-cal-year-accent: #10b981;
+  --theme-cal-year-border: #5f6b80;
+  --theme-cal-month-bg: #333a46;
+  --theme-cal-month-hover: #3c4452;
+  --theme-cal-month-accent: #6c788e;
+  --theme-cal-date-bg: #232830;
+  --theme-cal-date-hover: #2d333d;
+  --theme-cal-date-border: #353d4a;
+  --theme-cal-total-bg: #1d4236;
+  --theme-cal-total-hover: #235041;
+  --theme-cal-total-border: rgba(16, 185, 129, 0.5);
+  --theme-cal-total-label: #6ee7b7;
 }
 
 @theme inline {

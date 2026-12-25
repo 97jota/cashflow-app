@@ -413,12 +413,13 @@ export function CashFlowCalendar({
                 </thead>
 
                 <tbody>
-                  {yearGroups.map((group) => {
+                  {yearGroups.map((group, idx) => {
                     const isCollapsed = collapsedYears.has(group.year);
                     return (
                       <YearTableSection
                         key={group.year}
                         group={group}
+                        showTopGap={idx > 0}
                         isCollapsed={isCollapsed}
                         expandedMonths={expandedMonths}
                         onToggle={() => toggleYear(group.year)}
@@ -430,13 +431,16 @@ export function CashFlowCalendar({
                 </tbody>
 
                 <tfoot>
-                  <tr className="bg-cal-total-bg border-t border-b border-cal-total-border">
+                  <tr aria-hidden="true" className="h-2 bg-surface">
+                    <td colSpan={2} className="p-0" />
+                  </tr>
+                  <tr className="bg-cal-total-bg border-t-2 border-b border-t-cal-total-border border-b-cal-total-border">
                     <td colSpan={2} className="p-0">
                       <button
                         type="button"
                         onClick={() => setIsTotalsExpanded((prev) => !prev)}
                         aria-expanded={isTotalsExpanded}
-                        className="w-full min-h-[46px] px-5 py-3 flex items-center justify-between gap-4 text-left hover:bg-cal-total-hover transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60"
+                        className="w-full min-h-[48px] px-5 py-3 flex items-center justify-between gap-4 text-left hover:bg-cal-total-hover transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60"
                       >
                         <span className="flex items-center gap-2 text-[13px] font-semibold text-cal-total-label">
                           <ChevronDown
@@ -519,12 +523,15 @@ export function CashFlowCalendar({
                 const yearMeta = formatYearMeta(group.months.length, group.dates.length);
 
                 return (
-                  <div key={group.year} className="border-t border-cal-year-border first:border-t-0">
+                  <div
+                    key={group.year}
+                    className="mt-1.5 first:mt-0 border-t-2 border-cal-year-border first:border-t-0"
+                  >
                     <button
                       type="button"
                       onClick={() => toggleYear(group.year)}
                       aria-expanded={!isCollapsed}
-                      className="w-full min-h-[46px] bg-cal-year-bg hover:bg-cal-year-hover active:bg-cal-year-hover border-l-2 border-l-cal-year-accent border-b border-b-cal-year-border px-4 py-2.5 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60"
+                      className="w-full min-h-[48px] bg-cal-year-bg hover:bg-cal-year-hover active:bg-cal-year-hover border-l-4 border-l-cal-year-accent border-b border-b-cal-year-border px-4 py-2.5 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60"
                     >
                       <span className="flex items-center gap-2 min-w-0">
                         <ChevronDown
@@ -533,7 +540,7 @@ export function CashFlowCalendar({
                             isCollapsed ? '-rotate-90' : 'rotate-0'
                           }`}
                         />
-                        <span className="text-sm font-bold text-ink tabular-nums truncate">
+                        <span className="text-[15px] font-bold text-ink tabular-nums truncate">
                           {group.year}
                           <span className="text-xs font-normal text-ink-secondary">
                             <span aria-hidden="true"> · </span>
@@ -674,12 +681,12 @@ export function CashFlowCalendar({
               </div>
 
               {/* Mobile collapsible totals footer */}
-              <div className="bg-cal-total-bg border-t border-b border-cal-total-border">
+              <div className="mt-2 bg-cal-total-bg border-t-2 border-b border-t-cal-total-border border-b-cal-total-border">
                 <button
                   type="button"
                   onClick={() => setIsTotalsExpanded((prev) => !prev)}
                   aria-expanded={isTotalsExpanded}
-                  className="w-full min-h-[46px] bg-cal-total-bg hover:bg-cal-total-hover active:bg-cal-total-hover px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60"
+                  className="w-full min-h-[48px] bg-cal-total-bg hover:bg-cal-total-hover active:bg-cal-total-hover px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60"
                 >
                   <span className="flex items-center gap-2 min-w-0">
                     <ChevronDown
@@ -778,6 +785,7 @@ export function CashFlowCalendar({
 
 interface YearTableSectionProps {
   group: YearGroup;
+  showTopGap: boolean;
   isCollapsed: boolean;
   expandedMonths: Set<string>;
   onToggle: () => void;
@@ -787,6 +795,7 @@ interface YearTableSectionProps {
 
 function YearTableSection({
   group,
+  showTopGap,
   isCollapsed,
   expandedMonths,
   onToggle,
@@ -797,15 +806,24 @@ function YearTableSection({
 
   return (
     <>
-      <tr className="bg-cal-year-bg border-t border-cal-year-border border-b border-b-cal-year-border">
-        <td colSpan={2} className="p-0 border-l-2 border-l-cal-year-accent">
+      {showTopGap && (
+        <tr aria-hidden="true" className="h-1.5 bg-surface">
+          <td colSpan={2} className="p-0" />
+        </tr>
+      )}
+      <tr
+        className={`bg-cal-year-bg border-b border-b-cal-year-border ${
+          showTopGap ? 'border-t-2 border-t-cal-year-border' : ''
+        }`}
+      >
+        <td colSpan={2} className="p-0 border-l-4 border-l-cal-year-accent">
           <button
             type="button"
             onClick={onToggle}
             aria-expanded={!isCollapsed}
-            className="w-full min-h-[46px] px-5 py-2.5 flex items-center justify-between gap-4 text-left hover:bg-cal-year-hover transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60"
+            className="w-full min-h-[48px] px-5 py-2.5 flex items-center justify-between gap-4 text-left hover:bg-cal-year-hover transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60"
           >
-            <span className="flex items-center gap-2 text-sm font-bold text-ink tabular-nums">
+            <span className="flex items-center gap-2 text-[15px] font-bold text-ink tabular-nums">
               <ChevronDown
                 aria-hidden="true"
                 className={`h-4 w-4 text-ink-secondary shrink-0 transition-transform duration-150 ${
