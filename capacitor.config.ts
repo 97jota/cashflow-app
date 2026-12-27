@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.cashflow.app',
-  appName: 'Mi Flujo de Fondos',
+  appName: 'Cashflow',
   webDir: 'dist',
   plugins: {
     CapacitorUpdater: {

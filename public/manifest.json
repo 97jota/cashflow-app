@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Mi Flujo de Fondos",
-  "short_name": "Flujo Fondos",
+  "name": "Flujo de fondos - Argentina",
+  "short_name": "Cashflow",
   "description": "Seguimiento de flujos de fondos, rentas y amortizaciones de bonos y obligaciones negociables de Argentina.",
   "lang": "es-AR",
   "start_url": "./",
