@@ -38,13 +38,15 @@ jobs:
       - name: Compilar la app (Vite para GitHub Pages)
         run: npm run build -- --base=/cashflow-app/
 
-      - name: Agregar dist.zip y version.json para OTA
+      - name: Agregar dist.zip y version.json con checksum para OTA
         run: |
           mv dist-ota.zip dist/dist.zip
+          CHECKSUM=$(sha256sum dist/dist.zip | awk '{print $1}')
           cat <<EOF > dist/version.json
           {
             "version": "1.0.${{ github.run_number }}",
-            "url": "https://97jota.github.io/cashflow-app/dist.zip"
+            "url": "https://97jota.github.io/cashflow-app/dist.zip",
+            "checksum": "$CHECKSUM"
           }
           EOF
 
