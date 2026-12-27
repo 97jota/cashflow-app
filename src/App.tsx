@@ -14,7 +14,6 @@ import { CashFlowCalendar } from './components/CashFlowCalendar';
 import { CashFlowProjectionCard } from './components/CashFlowProjectionCard';
 import { DateDetailModal, type CurrencyBreakdown, type DateGroup } from './components/DateDetailModal';
 import { PortfolioPanel } from './components/PortfolioPanel';
-import { PWAInstallButton } from './components/PWAInstallButton';
 import { SettingsPanel } from './components/SettingsPanel';
 import { SummaryStrip } from './components/SummaryStrip';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
@@ -271,17 +270,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-canvas text-ink">
-      {/* Compact non-sticky top bar so only the bottom nav consumes fixed vertical space */}
-      <header className="h-14 border-b border-line bg-canvas">
-        <div className="max-w-5xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-4">
-          <h1 className="font-display text-base sm:text-lg font-bold tracking-tight text-ink whitespace-nowrap shrink-0">
-            Mi Flujo de Fondos
-          </h1>
-          <PWAInstallButton />
-        </div>
-      </header>
-
-      <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-5 sm:pt-6 pb-[calc(7.5rem+env(safe-area-inset-bottom))]">
+      <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-[calc(1rem+env(safe-area-inset-top))] sm:pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(7.5rem+env(safe-area-inset-bottom))]">
         {/* Offline notice */}
         {!isOnline && (
           <div
