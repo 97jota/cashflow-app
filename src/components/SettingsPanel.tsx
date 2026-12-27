@@ -1,4 +1,4 @@
-import { AlertCircle, Bell, Check } from 'lucide-react';
+import { AlertCircle, Check } from 'lucide-react';
 import type {
   NotificationDaysOption,
   NotificationPermissionState,
@@ -66,9 +66,7 @@ interface SettingsPanelProps {
   onChangeTheme: (theme: AppTheme) => void;
   notificationDays: NotificationDaysOption;
   notificationPermission: NotificationPermissionState;
-  notificationFeedback: { kind: 'info' | 'warning'; message: string } | null;
   onChangeNotificationDays: (days: NotificationDaysOption) => void;
-  onTestNotification: () => void;
 }
 
 export function SettingsPanel({
@@ -76,9 +74,7 @@ export function SettingsPanel({
   onChangeTheme,
   notificationDays,
   notificationPermission,
-  notificationFeedback,
   onChangeNotificationDays,
-  onTestNotification,
 }: SettingsPanelProps) {
   const showBlockedNotice =
     notificationDays > 0 &&
@@ -229,30 +225,6 @@ export function SettingsPanel({
                 ? 'Este navegador no soporta notificaciones y no se podrán enviar avisos.'
                 : 'El permiso está bloqueado en tu navegador y no se podrán enviar notificaciones. Podés habilitarlo desde la configuración del sitio.'}
             </span>
-          </div>
-        )}
-
-        {notificationDays > 0 && (
-          <div className="mt-4 space-y-2">
-            <button
-              type="button"
-              onClick={onTestNotification}
-              className="min-h-[40px] inline-flex items-center justify-center gap-2 rounded-xl border border-line-input bg-canvas hover:bg-surface-hover hover:border-line-hover px-3.5 py-2 text-xs font-medium text-ink-button transition-colors cursor-pointer whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-            >
-              <Bell aria-hidden="true" className="h-3.5 w-3.5 text-ink-secondary shrink-0" />
-              <span>Probar notificación</span>
-            </button>
-
-            {notificationFeedback && (
-              <p
-                role={notificationFeedback.kind === 'warning' ? 'alert' : 'status'}
-                className={`text-xs leading-relaxed break-words ${
-                  notificationFeedback.kind === 'warning' ? 'text-warning-strong' : 'text-accent-text'
-                }`}
-              >
-                {notificationFeedback.message}
-              </p>
-            )}
           </div>
         )}
       </section>

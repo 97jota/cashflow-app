@@ -86,7 +86,6 @@ function computeDaysUntilPayment(nextPaymentDate: string | null): number | null 
 function buildPaymentNotificationBody(
   nextPaymentDate: string | null,
   daysUntil: number | null,
-  isTest: boolean,
 ): string {
   if (nextPaymentDate && daysUntil !== null && daysUntil >= 0) {
     if (daysUntil === 0) return '¡Hoy tenés un cobro!';
@@ -95,10 +94,6 @@ function buildPaymentNotificationBody(
       return `Falta 1 día para tu próximo cobro (${formattedDate}).`;
     }
     return `Faltan ${daysUntil} días para tu próximo cobro (${formattedDate}).`;
-  }
-
-  if (isTest) {
-    return 'Notificación de prueba: cuando tengas cobros próximos te vamos a avisar por acá.';
   }
 
   return '';
@@ -129,10 +124,6 @@ export function usePaymentNotifications(nextPaymentDate: string | null) {
   const [permission, setPermission] = useState<NotificationPermissionState>(() =>
     getSyncWebPermission(),
   );
-  const [feedback, setFeedback] = useState<{
-    kind: 'info' | 'warning';
-    message: string;
-  } | null>(null);
 
   // Sync permission state asynchronously so Capacitor native permission is reflected accurately.
   useEffect(() => {
@@ -148,7 +139,6 @@ export function usePaymentNotifications(nextPaymentDate: string | null) {
   const selectDaysBefore = useCallback(async (nextDays: NotificationDaysOption) => {
     setDaysBeforeState(nextDays);
     writeStoredNotificationDays(nextDays);
-    setFeedback(null);
 
     if (nextDays === 0) {
       await cancelScheduledPaymentAlerts();
@@ -193,7 +183,7 @@ export function usePaymentNotifications(nextPaymentDate: string | null) {
     const todayIso = getTodayIsoLocal();
     if (readLastSentDate() === todayIso) return;
 
-    const body = buildPaymentNotificationBody(nextPaymentDate, daysUntil, false);
+    const body = buildPaymentNotificationBody(nextPaymentDate, daysUntil);
     if (!body) return;
 
     const result = await sendSystemNotification(
@@ -220,58 +210,9 @@ export function usePaymentNotifications(nextPaymentDate: string | null) {
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
   }, [checkAndTriggerNotification]);
 
-  const sendTestNotification = useCallback(async () => {
-    setFeedback(null);
-
-    if (!isNotificationsSupported()) {
-      setPermission('unsupported');
-      setFeedback({
-        kind: 'warning',
-        message: 'Este navegador no soporta notificaciones.',
-      });
-      return;
-    }
-
-    let currentPermission: NotificationPermissionState;
-    try {
-      currentPermission = await requestNotificationPermission();
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      setFeedback({
-        kind: 'warning',
-        message: `Error al pedir permiso: ${message}`,
-      });
-      return;
-    }
-
-    setPermission(currentPermission);
-
-    if (currentPermission !== 'granted') {
-      return;
-    }
-
-    const daysUntil = computeDaysUntilPayment(nextPaymentDate);
-    const body = buildPaymentNotificationBody(nextPaymentDate, daysUntil, true);
-    const result = await sendSystemNotification(
-      NOTIFICATION_TITLE,
-      buildNotificationOptions(body),
-    );
-
-    if (result.ok) {
-      setFeedback({ kind: 'info', message: 'Notificación de prueba enviada.' });
-    } else {
-      setFeedback({
-        kind: 'warning',
-        message: `Error al enviar la notificación: ${result.error}`,
-      });
-    }
-  }, [nextPaymentDate]);
-
   return {
     daysBefore,
     permission,
-    feedback,
     selectDaysBefore,
-    sendTestNotification,
   };
 }

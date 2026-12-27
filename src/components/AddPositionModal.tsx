@@ -109,14 +109,14 @@ export function AddPositionModal({
     onAddOrUpdate(selectedTicker, parsed, mode);
 
     if (!existingPosition) {
-      onSuccess(`Agregaste ${formatNominales(parsed)} nom. de ${selectedTicker}.`);
+      onSuccess(`Agregado: ${selectedTicker} (+${formatNominales(parsed)} nom.)`);
     } else if (mode === 'add') {
       const nextTotal = existingPosition.nominales + parsed;
       onSuccess(
-        `Sumaste ${formatNominales(parsed)} a ${selectedTicker} (total: ${formatNominales(nextTotal)} nom.).`,
+        `Sumado: ${selectedTicker} (+${formatNominales(parsed)} nom. · Total: ${formatNominales(nextTotal)})`,
       );
     } else {
-      onSuccess(`Actualizaste ${selectedTicker} a ${formatNominales(parsed)} nom.`);
+      onSuccess(`Actualizado: ${selectedTicker} (${formatNominales(parsed)} nom.)`);
     }
 
     onClose();

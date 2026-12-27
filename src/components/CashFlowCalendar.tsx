@@ -5,7 +5,6 @@ import {
   ESTIMATED_PAYMENTS_NOTE,
   formatAmountMaybeEstimated,
   formatDateAR,
-  formatMoneyMaybeEstimated,
   formatRelativeDays,
   getSortedCurrencies,
   isVariableAjuste,
@@ -15,6 +14,7 @@ import {
   CalendarFiltersModal,
   type CalendarCurrencyFilter,
 } from './CalendarFiltersModal';
+import { CompactAmount } from './CompactAmount';
 import { DateDetailModal, type CurrencyBreakdown, type DateGroup } from './DateDetailModal';
 
 interface CashFlowCalendarProps {
@@ -497,8 +497,15 @@ export function CashFlowCalendar({
                               </span>
                             </p>
                           </td>
-                          <td className="py-3.5 pl-3 pr-5 text-right align-top font-mono tabular-nums text-sm font-semibold text-ink">
-                            {formatMoneyMaybeEstimated(sums.total, currency, isCurrencyEstimated)}
+                          <td className="py-3.5 pl-3 pr-5 text-right align-top whitespace-nowrap">
+                            <CompactAmount
+                              value={sums.total}
+                              currency={currency}
+                              isEstimated={isCurrencyEstimated}
+                              align="right"
+                              numberClassName="font-mono tabular-nums text-sm font-semibold text-ink"
+                              currencyClassName="ml-1 font-sans text-xs font-normal text-ink-muted"
+                            />
                           </td>
                         </tr>
                       );
@@ -562,9 +569,16 @@ export function CashFlowCalendar({
 
                           return (
                             <div key={monthGroup.key}>
-                              <button
-                                type="button"
+                              <div
+                                role="button"
+                                tabIndex={0}
                                 onClick={() => toggleMonth(monthGroup.key)}
+                                onKeyDown={(event) => {
+                                  if (event.key === 'Enter' || event.key === ' ') {
+                                    event.preventDefault();
+                                    toggleMonth(monthGroup.key);
+                                  }
+                                }}
                                 aria-expanded={isMonthExpanded}
                                 className="w-full min-h-[50px] bg-cal-month-bg hover:bg-cal-month-hover active:bg-cal-month-hover border-l-2 border-l-cal-month-accent pl-6 pr-4 py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60"
                               >
@@ -590,21 +604,23 @@ export function CashFlowCalendar({
 
                                 <div className="text-right space-y-0.5 shrink-0">
                                   {monthGroup.currencies.map((currency) => (
-                                    <p
-                                      key={currency}
-                                      className={`font-mono tabular-nums text-[13px] font-semibold whitespace-nowrap leading-tight ${
-                                        monthGroup.hasSoonPayment ? 'text-accent-text' : 'text-ink'
-                                      }`}
-                                    >
-                                      {formatMoneyMaybeEstimated(
-                                        monthGroup.totals[currency],
-                                        currency,
-                                        Boolean(monthGroup.estimatedCurrencies[currency]),
-                                      )}
+                                    <p key={currency} className="leading-tight whitespace-nowrap">
+                                      <CompactAmount
+                                        value={monthGroup.totals[currency]}
+                                        currency={currency}
+                                        isEstimated={Boolean(
+                                          monthGroup.estimatedCurrencies[currency],
+                                        )}
+                                        align="right"
+                                        numberClassName={`font-mono tabular-nums text-[13px] font-semibold ${
+                                          monthGroup.hasSoonPayment ? 'text-accent-text' : 'text-ink'
+                                        }`}
+                                        currencyClassName="ml-1 font-sans text-[11px] font-normal text-ink-muted"
+                                      />
                                     </p>
                                   ))}
                                 </div>
-                              </button>
+                              </div>
 
                               {isMonthExpanded && (
                                 <ul className="divide-y divide-cal-date-border border-t border-cal-date-border bg-cal-date-bg">
@@ -614,9 +630,16 @@ export function CashFlowCalendar({
 
                                     return (
                                       <li key={dateGroup.fecha}>
-                                        <button
-                                          type="button"
+                                        <div
+                                          role="button"
+                                          tabIndex={0}
                                           onClick={() => setSelectedDateIso(dateGroup.fecha)}
+                                          onKeyDown={(event) => {
+                                            if (event.key === 'Enter' || event.key === ' ') {
+                                              event.preventDefault();
+                                              setSelectedDateIso(dateGroup.fecha);
+                                            }
+                                          }}
                                           aria-label={`Ver detalle de cobros del ${formattedDate}`}
                                           className="w-full text-left border-l-2 border-l-cal-date-border pl-10 pr-4 py-3 hover:bg-cal-date-hover active:bg-cal-date-hover transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60"
                                         >
@@ -644,17 +667,20 @@ export function CashFlowCalendar({
                                                 {dateGroup.currencies.map((currency) => (
                                                   <p
                                                     key={currency}
-                                                    className={`font-mono tabular-nums text-[13px] font-semibold whitespace-nowrap leading-tight ${
-                                                      isSoon ? 'text-accent-text' : 'text-ink'
-                                                    }`}
+                                                    className="leading-tight whitespace-nowrap"
                                                   >
-                                                    {formatMoneyMaybeEstimated(
-                                                      dateGroup.byCurrency[currency].total,
-                                                      currency,
-                                                      Boolean(
+                                                    <CompactAmount
+                                                      value={dateGroup.byCurrency[currency].total}
+                                                      currency={currency}
+                                                      isEstimated={Boolean(
                                                         dateGroup.estimatedCurrencies?.[currency],
-                                                      ),
-                                                    )}
+                                                      )}
+                                                      align="right"
+                                                      numberClassName={`font-mono tabular-nums text-[13px] font-semibold ${
+                                                        isSoon ? 'text-accent-text' : 'text-ink'
+                                                      }`}
+                                                      currencyClassName="ml-1 font-sans text-[11px] font-normal text-ink-muted"
+                                                    />
                                                   </p>
                                                 ))}
                                               </div>
@@ -664,7 +690,7 @@ export function CashFlowCalendar({
                                               />
                                             </div>
                                           </div>
-                                        </button>
+                                        </div>
                                       </li>
                                     );
                                   })}
@@ -713,13 +739,14 @@ export function CashFlowCalendar({
                               {isFiltered ? 'Total filtrado' : 'Total proyectado'}
                               {footerCurrencies.length > 1 ? ` · ${currency}` : ''}
                             </span>
-                            <span className="font-mono tabular-nums text-sm font-semibold text-ink">
-                              {formatMoneyMaybeEstimated(
-                                sums.total,
-                                currency,
-                                isCurrencyEstimated,
-                              )}
-                            </span>
+                            <CompactAmount
+                              value={sums.total}
+                              currency={currency}
+                              isEstimated={isCurrencyEstimated}
+                              align="right"
+                              numberClassName="font-mono tabular-nums text-sm font-semibold text-ink"
+                              currencyClassName="ml-1 font-sans text-xs font-normal text-ink-muted"
+                            />
                           </div>
                           <p className="text-xs text-ink-secondary">
                             Renta{' '}
@@ -913,18 +940,20 @@ function MonthTableRows({
           </span>
         </td>
 
-        <td className="py-3 pl-3 pr-5 text-right align-middle font-mono tabular-nums text-[13px] font-semibold whitespace-nowrap">
+        <td className="py-3 pl-3 pr-5 text-right align-middle whitespace-nowrap">
           <div className="space-y-0.5">
             {monthGroup.currencies.map((currency) => (
-              <p
-                key={currency}
-                className={monthGroup.hasSoonPayment ? 'text-accent-text' : 'text-ink'}
-              >
-                {formatMoneyMaybeEstimated(
-                  monthGroup.totals[currency],
-                  currency,
-                  Boolean(monthGroup.estimatedCurrencies[currency]),
-                )}
+              <p key={currency} className="leading-tight">
+                <CompactAmount
+                  value={monthGroup.totals[currency]}
+                  currency={currency}
+                  isEstimated={Boolean(monthGroup.estimatedCurrencies[currency])}
+                  align="right"
+                  numberClassName={`font-mono tabular-nums text-[13px] font-semibold ${
+                    monthGroup.hasSoonPayment ? 'text-accent-text' : 'text-ink'
+                  }`}
+                  currencyClassName="ml-1 font-sans text-[11px] font-normal text-ink-muted"
+                />
               </p>
             ))}
           </div>
@@ -971,19 +1000,21 @@ function MonthTableRows({
                 </div>
               </td>
 
-              <td className="py-3 pl-3 pr-5 text-right align-middle font-mono tabular-nums text-[13px] font-semibold whitespace-nowrap">
+              <td className="py-3 pl-3 pr-5 text-right align-middle whitespace-nowrap">
                 <div className="inline-flex items-center justify-end gap-1.5">
                   <div className="space-y-0.5">
                     {dateGroup.currencies.map((currency) => (
-                      <p
-                        key={currency}
-                        className={isSoon ? 'text-accent-text' : 'text-ink'}
-                      >
-                        {formatMoneyMaybeEstimated(
-                          dateGroup.byCurrency[currency].total,
-                          currency,
-                          Boolean(dateGroup.estimatedCurrencies?.[currency]),
-                        )}
+                      <p key={currency} className="leading-tight">
+                        <CompactAmount
+                          value={dateGroup.byCurrency[currency].total}
+                          currency={currency}
+                          isEstimated={Boolean(dateGroup.estimatedCurrencies?.[currency])}
+                          align="right"
+                          numberClassName={`font-mono tabular-nums text-[13px] font-semibold ${
+                            isSoon ? 'text-accent-text' : 'text-ink'
+                          }`}
+                          currencyClassName="ml-1 font-sans text-[11px] font-normal text-ink-muted"
+                        />
                       </p>
                     ))}
                   </div>

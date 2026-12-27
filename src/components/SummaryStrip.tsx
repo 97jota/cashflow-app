@@ -2,12 +2,12 @@ import { ChevronRight } from 'lucide-react';
 import type { CurrencyTotals, PortfolioSummary } from '../types';
 import {
   formatDateAR,
-  formatMoney,
   formatMonthYearAR,
   formatRelativeDays,
   getSortedCurrencies,
   normalizeSummaryCurrency,
 } from '../utils/cashflow';
+import { CompactAmount } from './CompactAmount';
 
 interface SummaryStripProps {
   summary: PortfolioSummary;
@@ -19,23 +19,39 @@ interface SummaryStripProps {
 
 function CurrencyStack({
   totals,
-  emptyLabel,
-  className,
+  emptyCurrency,
+  numberClassName,
 }: {
   totals: CurrencyTotals;
-  emptyLabel: string;
-  className: string;
+  emptyCurrency: string;
+  numberClassName: string;
 }) {
   const currencies = getSortedCurrencies(totals);
+  const currencyClassName = 'ml-1.5 font-sans text-xs font-normal text-ink-muted';
+
   if (currencies.length === 0) {
-    return <p className={className}>{emptyLabel}</p>;
+    return (
+      <p className="leading-tight">
+        <CompactAmount
+          value={0}
+          currency={emptyCurrency}
+          numberClassName={numberClassName}
+          currencyClassName={currencyClassName}
+        />
+      </p>
+    );
   }
 
   return (
-    <div className="space-y-0.5">
+    <div className="space-y-1">
       {currencies.map((currency) => (
-        <p key={currency} className={className}>
-          {formatMoney(totals[currency], currency)}
+        <p key={currency} className="leading-tight">
+          <CompactAmount
+            value={totals[currency]}
+            currency={currency}
+            numberClassName={numberClassName}
+            currencyClassName={currencyClassName}
+          />
         </p>
       ))}
     </div>
@@ -63,7 +79,7 @@ export function SummaryStrip({
         {[0, 1, 2].map((idx) => (
           <div key={idx} className="px-5 py-4 sm:py-5 space-y-2.5">
             <div className="h-3.5 w-32 rounded bg-skeleton animate-pulse" />
-            <div className="h-8 w-44 rounded bg-skeleton animate-pulse" />
+            <div className="h-7 w-40 rounded bg-skeleton animate-pulse" />
             <div className="h-3.5 w-36 rounded bg-skeleton-soft animate-pulse" />
           </div>
         ))}
@@ -71,51 +87,48 @@ export function SummaryStrip({
     );
   }
 
-  const nextTotalsText = getSortedCurrencies(summary.nextPaymentTotals)
-    .map((c) => formatMoney(summary.nextPaymentTotals[c], c))
-    .join(' · ');
-
+  const nextPaymentCurrencies = getSortedCurrencies(summary.nextPaymentTotals);
   const nextAssetsCount = summary.nextPaymentTickers.length;
   const nextAssetsLabel = nextAssetsCount === 1 ? '1 activo' : `${nextAssetsCount} activos`;
   const formattedNextDate = summary.nextPaymentDate ? formatDateAR(summary.nextPaymentDate) : null;
   const canOpenNextPayment = Boolean(formattedNextDate && onOpenNextPayment);
-
-  const nextSublineTitle =
-    formattedNextDate && summary.nextPaymentDays !== null
-      ? `${formatRelativeDays(summary.nextPaymentDays)} · ${nextAssetsLabel}${nextTotalsText ? ` · ${nextTotalsText}` : ''}`
-      : undefined;
 
   const nextPaymentContent = (
     <div className="min-w-0 flex-1 flex flex-col justify-between h-full">
       <p className="text-[13px] font-medium text-ink-secondary">Próximo cobro</p>
       <div className="mt-1.5">
         <p
-          className={`font-mono tabular-nums text-2xl sm:text-[26px] leading-tight font-semibold ${
+          className={`font-mono tabular-nums text-xl sm:text-[22px] leading-tight font-semibold ${
             formattedNextDate ? 'text-ink' : 'text-ink-dim'
           }`}
         >
           {formattedNextDate ?? '—'}
         </p>
       </div>
-      <p className="mt-1.5 text-xs text-ink-muted truncate" title={nextSublineTitle}>
+      <div className="mt-1.5 text-xs text-ink-muted flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
         {formattedNextDate && summary.nextPaymentDays !== null ? (
           <>
             <span className={summary.nextPaymentDays <= 30 ? 'text-accent-text' : 'text-ink-secondary'}>
               {formatRelativeDays(summary.nextPaymentDays)}
             </span>
-            <span aria-hidden="true"> · </span>
+            <span aria-hidden="true">·</span>
             <span>{nextAssetsLabel}</span>
-            {nextTotalsText && (
-              <>
-                <span aria-hidden="true"> · </span>
-                <span className="font-mono tabular-nums text-ink-bright">{nextTotalsText}</span>
-              </>
-            )}
+            {nextPaymentCurrencies.map((currency) => (
+              <span key={currency} className="inline-flex items-center gap-x-1.5">
+                <span aria-hidden="true">·</span>
+                <CompactAmount
+                  value={summary.nextPaymentTotals[currency]}
+                  currency={currency}
+                  numberClassName="font-mono tabular-nums text-xs font-medium text-ink-bright"
+                  currencyClassName="ml-1 font-sans text-[11px] font-normal text-ink-muted"
+                />
+              </span>
+            ))}
           </>
         ) : (
-          'Sin fecha próxima'
+          <span>Sin fecha próxima</span>
         )}
-      </p>
+      </div>
     </div>
   );
 
@@ -127,15 +140,22 @@ export function SummaryStrip({
     >
       {/* 1. Próximo cobro (interactive when a date exists) */}
       {canOpenNextPayment && formattedNextDate ? (
-        <button
-          type="button"
+        <div
+          role="button"
+          tabIndex={0}
           onClick={onOpenNextPayment}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onOpenNextPayment?.();
+            }
+          }}
           aria-label={`Ver detalle de cobros del ${formattedNextDate}`}
           className="w-full text-left px-5 py-4 sm:py-5 flex items-center justify-between gap-3 hover:bg-surface-hover/70 active:bg-surface-hover transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60"
         >
           {nextPaymentContent}
           <ChevronRight aria-hidden="true" className="h-4 w-4 text-ink-muted shrink-0" />
-        </button>
+        </div>
       ) : (
         <div className="px-5 py-4 sm:py-5 flex items-center">{nextPaymentContent}</div>
       )}
@@ -145,14 +165,14 @@ export function SummaryStrip({
         <p className="text-[13px] font-medium text-ink-secondary">Próximos 30 días</p>
         <div className="mt-1.5">
           {!hasPortfolio ? (
-            <p className="font-mono tabular-nums text-2xl sm:text-[26px] leading-tight font-semibold text-ink-dim">
+            <p className="font-mono tabular-nums text-xl sm:text-[22px] leading-tight font-semibold text-ink-dim">
               —
             </p>
           ) : (
             <CurrencyStack
               totals={summary.totalsNext30Days}
-              emptyLabel={formatMoney(0, normalizedEmptyCurrency)}
-              className={`font-mono tabular-nums text-2xl sm:text-[26px] leading-tight font-semibold ${
+              emptyCurrency={normalizedEmptyCurrency}
+              numberClassName={`font-mono tabular-nums text-xl sm:text-[22px] leading-tight font-semibold ${
                 has30DayCash ? 'text-accent-text' : 'text-ink-secondary'
               }`}
             />
@@ -172,14 +192,14 @@ export function SummaryStrip({
         <p className="text-[13px] font-medium text-ink-secondary">Total acumulado futuro</p>
         <div className="mt-1.5">
           {!hasPortfolio ? (
-            <p className="font-mono tabular-nums text-2xl sm:text-[26px] leading-tight font-semibold text-ink-dim">
+            <p className="font-mono tabular-nums text-xl sm:text-[22px] leading-tight font-semibold text-ink-dim">
               —
             </p>
           ) : (
             <CurrencyStack
               totals={summary.totalsAllFuture}
-              emptyLabel={formatMoney(0, normalizedEmptyCurrency)}
-              className={`font-mono tabular-nums text-2xl sm:text-[26px] leading-tight font-semibold ${
+              emptyCurrency={normalizedEmptyCurrency}
+              numberClassName={`font-mono tabular-nums text-xl sm:text-[22px] leading-tight font-semibold ${
                 hasFutureCash ? 'text-ink' : 'text-ink-secondary'
               }`}
             />

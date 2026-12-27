@@ -1,10 +1,20 @@
-import { useEffect, useState } from 'react';
-import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Check, CheckCircle2, Pencil, Plus, Trash2, X } from 'lucide-react';
 import type { BondsCatalog, PortfolioPosition, WholesaleFxRate } from '../types';
 import { formatNominales, parseNumericInput } from '../utils/cashflow';
 import { AddPositionModal } from './AddPositionModal';
 import { AjusteBadge } from './AjusteBadge';
 import { AssetCashFlowModal } from './AssetCashFlowModal';
+
+const TOAST_DURATION_MS = 3500;
+const TOAST_EXIT_MS = 260;
+
+interface PortfolioToastState {
+  id: number;
+  tone: 'success' | 'danger';
+  message: string;
+}
 
 interface PortfolioPanelProps {
   catalog: BondsCatalog | null;
@@ -24,7 +34,11 @@ export function PortfolioPanel({
   onRemove,
 }: PortfolioPanelProps) {
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [toast, setToast] = useState<PortfolioToastState | null>(null);
+  const [isToastVisible, setIsToastVisible] = useState<boolean>(false);
+  const toastIdRef = useRef<number>(0);
+  const toastHideTimerRef = useRef<number | null>(null);
+  const toastUnmountTimerRef = useRef<number | null>(null);
 
   const [editingTicker, setEditingTicker] = useState<string | null>(null);
   const [editInput, setEditInput] = useState<string>('');
@@ -32,11 +46,48 @@ export function PortfolioPanel({
   const [confirmDeleteTicker, setConfirmDeleteTicker] = useState<string | null>(null);
   const [selectedTickerForModal, setSelectedTickerForModal] = useState<string | null>(null);
 
+  function clearToastTimers() {
+    if (toastHideTimerRef.current !== null) {
+      window.clearTimeout(toastHideTimerRef.current);
+      toastHideTimerRef.current = null;
+    }
+    if (toastUnmountTimerRef.current !== null) {
+      window.clearTimeout(toastUnmountTimerRef.current);
+      toastUnmountTimerRef.current = null;
+    }
+  }
+
+  function dismissToast() {
+    clearToastTimers();
+    setIsToastVisible(false);
+    toastUnmountTimerRef.current = window.setTimeout(() => {
+      toastUnmountTimerRef.current = null;
+      setToast(null);
+    }, TOAST_EXIT_MS);
+  }
+
+  function showToast(tone: 'success' | 'danger', message: string) {
+    clearToastTimers();
+    toastIdRef.current += 1;
+    setToast({ id: toastIdRef.current, tone, message });
+    window.requestAnimationFrame(() => {
+      setIsToastVisible(true);
+    });
+    toastHideTimerRef.current = window.setTimeout(() => {
+      toastHideTimerRef.current = null;
+      setIsToastVisible(false);
+      toastUnmountTimerRef.current = window.setTimeout(() => {
+        toastUnmountTimerRef.current = null;
+        setToast(null);
+      }, TOAST_EXIT_MS);
+    }, TOAST_DURATION_MS);
+  }
+
   useEffect(() => {
-    if (!feedback) return;
-    const timer = window.setTimeout(() => setFeedback(null), 4000);
-    return () => window.clearTimeout(timer);
-  }, [feedback]);
+    return () => {
+      clearToastTimers();
+    };
+  }, []);
 
   function startEdit(pos: PortfolioPosition) {
     setConfirmDeleteTicker(null);
@@ -61,14 +112,20 @@ export function PortfolioPanel({
     setEditingTicker(null);
     setEditInput('');
     setEditError(null);
-    setFeedback(`Posición de ${ticker} actualizada a ${formatNominales(parsed)} nom.`);
+    showToast('success', `Actualizado: ${ticker} (${formatNominales(parsed)} nom.)`);
   }
 
   function handleConfirmDelete(ticker: string) {
+    const existing = positions.find((p) => p.ticker === ticker);
     onRemove(ticker);
     setConfirmDeleteTicker(null);
     if (selectedTickerForModal === ticker) setSelectedTickerForModal(null);
-    setFeedback(`Eliminaste ${ticker} de tu cartera.`);
+    showToast(
+      'danger',
+      existing
+        ? `Eliminado: ${ticker} (${formatNominales(existing.nominales)} nom.)`
+        : `Eliminado: ${ticker}`,
+    );
   }
 
   const selectedPositionForModal = selectedTickerForModal
@@ -79,15 +136,6 @@ export function PortfolioPanel({
 
   return (
     <div>
-      {feedback && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="mb-3.5 rounded-xl border border-accent-border bg-accent-soft px-4 py-2.5 text-xs sm:text-sm text-accent-text"
-        >
-          {feedback}
-        </div>
-      )}
 
       <div className="rounded-2xl bg-surface border border-line overflow-hidden">
         <div className="px-5 py-4 border-b border-line flex items-baseline justify-between gap-3">
@@ -210,66 +258,74 @@ export function PortfolioPanel({
                           setSelectedTickerForModal(pos.ticker);
                         }
                       }}
-                      className="px-5 py-4 flex items-center justify-between gap-3 hover:bg-surface-hover/50 active:bg-surface-hover transition-colors cursor-pointer focus:outline-none focus-visible:bg-surface-hover focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60"
+                      className="px-5 py-3.5 hover:bg-surface-hover/50 active:bg-surface-hover transition-colors cursor-pointer focus:outline-none focus-visible:bg-surface-hover focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60"
                     >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm">
-                          <span className="font-mono font-semibold text-ink">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0 flex-1 flex items-center gap-1.5 whitespace-nowrap">
+                          <span className="font-mono text-sm font-semibold text-ink shrink-0">
                             {pos.ticker}
                           </span>
                           {bond && <AjusteBadge ajuste={bond.ajuste} />}
                           {bond ? (
-                            <span className="text-xs text-ink-muted">
-                              <span aria-hidden="true">· </span>
-                              {bond.moneda}
-                              <span aria-hidden="true"> · </span>
-                              {bond.tipo}
-                            </span>
+                            <>
+                              <span aria-hidden="true" className="text-xs text-ink-dim shrink-0">
+                                ·
+                              </span>
+                              <span className="font-mono text-xs text-ink-bright shrink-0">
+                                {bond.moneda}
+                              </span>
+                              <span aria-hidden="true" className="text-xs text-ink-dim shrink-0">
+                                ·
+                              </span>
+                              <span className="text-xs text-ink-muted min-w-0 truncate">
+                                {bond.tipo}
+                              </span>
+                            </>
                           ) : (
-                            <span className="text-xs text-warning">
+                            <span className="text-xs text-warning min-w-0 truncate">
                               <span aria-hidden="true">· </span>
                               No está en la base
                             </span>
                           )}
                         </div>
-                        {bond && (
-                          <p className="text-xs sm:text-[13px] text-ink-secondary mt-0.5 leading-snug">
-                            {bond.nombre}
-                          </p>
-                        )}
+
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              startEdit(pos);
+                            }}
+                            onKeyDown={(e) => e.stopPropagation()}
+                            aria-label={`Editar nominales de ${pos.ticker}`}
+                            className="min-h-[40px] min-w-[40px] -my-1.5 inline-flex items-center justify-center rounded-xl text-ink-muted hover:text-ink hover:bg-surface-hover transition-colors cursor-pointer"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditingTicker(null);
+                              setConfirmDeleteTicker(pos.ticker);
+                            }}
+                            onKeyDown={(e) => e.stopPropagation()}
+                            aria-label={`Eliminar ${pos.ticker}`}
+                            className="min-h-[40px] min-w-[40px] -my-1.5 -mr-2 inline-flex items-center justify-center rounded-xl text-ink-muted hover:text-danger hover:bg-danger-bg transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
                       </div>
 
-                      <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
-                        <span className="font-mono tabular-nums text-sm sm:text-[15px] font-medium text-ink mr-1.5 sm:mr-2 whitespace-nowrap">
-                          {formatNominales(pos.nominales)}{' '}
-                          <span className="text-xs font-sans font-normal text-ink-muted">nom.</span>
+                      <p className="mt-1.5 text-center leading-tight">
+                        <span className="font-mono tabular-nums text-[15px] sm:text-base font-semibold text-ink">
+                          {formatNominales(pos.nominales)}
+                        </span>{' '}
+                        <span className="text-xs font-sans font-normal text-ink-muted">
+                          {pos.nominales === 1 ? 'nominal' : 'nominales'}
                         </span>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            startEdit(pos);
-                          }}
-                          onKeyDown={(e) => e.stopPropagation()}
-                          aria-label={`Editar nominales de ${pos.ticker}`}
-                          className="min-h-[44px] min-w-[44px] -my-1.5 inline-flex items-center justify-center rounded-xl text-ink-muted hover:text-ink hover:bg-surface-hover transition-colors cursor-pointer"
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setEditingTicker(null);
-                            setConfirmDeleteTicker(pos.ticker);
-                          }}
-                          onKeyDown={(e) => e.stopPropagation()}
-                          aria-label={`Eliminar ${pos.ticker}`}
-                          className="min-h-[44px] min-w-[44px] -my-1.5 -mr-2 inline-flex items-center justify-center rounded-xl text-ink-muted hover:text-danger hover:bg-danger-bg transition-colors cursor-pointer"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
+                      </p>
                     </div>
                   )}
                 </li>
@@ -299,7 +355,7 @@ export function PortfolioPanel({
         isLoading={isLoading}
         onClose={() => setIsAddModalOpen(false)}
         onAddOrUpdate={onAddOrUpdate}
-        onSuccess={(msg) => setFeedback(msg)}
+        onSuccess={(msg) => showToast('success', msg)}
       />
 
       <AssetCashFlowModal
@@ -308,6 +364,56 @@ export function PortfolioPanel({
         wholesaleFx={wholesaleFx}
         onClose={() => setSelectedTickerForModal(null)}
       />
+
+      {toast &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="fixed left-4 right-4 bottom-[calc(8.5rem+env(safe-area-inset-bottom))] sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:bottom-6 sm:w-auto sm:max-w-md z-30 flex justify-center pointer-events-none">
+            <button
+              key={toast.id}
+              type="button"
+              role="status"
+              aria-live="polite"
+              onClick={dismissToast}
+              aria-label={`${toast.message} Tocá para cerrar`}
+              className={`pointer-events-auto relative overflow-hidden max-w-full rounded-2xl border bg-surface px-4 py-2.5 shadow-[var(--theme-shadow)] flex items-center gap-2.5 text-left cursor-pointer transition-all duration-250 ease-out ${
+                isToastVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
+              } ${toast.tone === 'danger' ? 'border-danger-border' : 'border-accent-border'}`}
+            >
+              <span
+                aria-hidden="true"
+                className={`absolute inset-0 pointer-events-none ${
+                  toast.tone === 'danger' ? 'bg-danger-bg' : 'bg-accent-soft'
+                }`}
+              />
+              <span
+                className={`relative z-10 h-6 w-6 rounded-lg border flex items-center justify-center shrink-0 ${
+                  toast.tone === 'danger'
+                    ? 'bg-danger-bg border-danger-border text-danger'
+                    : 'bg-accent-soft border-accent-border text-accent-text'
+                }`}
+              >
+                {toast.tone === 'danger' ? (
+                  <Trash2 className="h-3.5 w-3.5" />
+                ) : (
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                )}
+              </span>
+              <span
+                className={`relative z-10 text-xs sm:text-sm font-medium leading-snug ${
+                  toast.tone === 'danger' ? 'text-danger-strong' : 'text-accent-text'
+                }`}
+              >
+                {toast.message}
+              </span>
+              <X
+                aria-hidden="true"
+                className="relative z-10 h-3.5 w-3.5 text-ink-muted shrink-0 ml-0.5"
+              />
+            </button>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

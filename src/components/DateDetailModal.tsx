@@ -4,15 +4,13 @@ import { X } from 'lucide-react';
 import type { CashFlowRow, WholesaleFxRate } from '../types';
 import {
   ESTIMATED_PAYMENTS_NOTE,
-  formatAmountMaybeEstimated,
   formatDateAR,
-  formatMoneyMaybeEstimated,
   formatNominales,
   formatRelativeDays,
   formatWholesaleFxRef,
   isVariableAjuste,
 } from '../utils/cashflow';
-import { AjusteBadge } from './AjusteBadge';
+import { CompactAmount } from './CompactAmount';
 
 export interface CurrencyBreakdown {
   renta: number;
@@ -119,36 +117,21 @@ export function DateDetailModal({ group, wholesaleFx = null, onClose }: DateDeta
         {/* Day total summary */}
         <div className="px-5 py-3.5 bg-surface-alt border-b border-line shrink-0">
           <p className="text-xs font-medium text-ink-muted">Total del día</p>
-          <div className="mt-1 space-y-1.5">
+          <div className="mt-1 space-y-1">
             {group.currencies.map((currency) => {
               const sums = group.byCurrency[currency];
               const isCurrencyEstimated = Boolean(group.estimatedCurrencies?.[currency]);
               return (
-                <div
-                  key={currency}
-                  className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5"
-                >
-                  <span
-                    className={`font-mono tabular-nums text-lg font-semibold ${
+                <div key={currency} className="leading-tight">
+                  <CompactAmount
+                    value={sums.total}
+                    currency={currency}
+                    isEstimated={isCurrencyEstimated}
+                    numberClassName={`font-mono tabular-nums text-lg font-semibold ${
                       isSoon ? 'text-accent-text' : 'text-ink'
                     }`}
-                  >
-                    {formatMoneyMaybeEstimated(sums.total, currency, isCurrencyEstimated)}
-                  </span>
-                  <span className="text-xs text-ink-muted">
-                    Renta{' '}
-                    <span className="font-mono tabular-nums text-ink-bright">
-                      {formatAmountMaybeEstimated(sums.renta, isCurrencyEstimated && sums.renta > 0)}
-                    </span>
-                    <span aria-hidden="true"> · </span>
-                    Amortización{' '}
-                    <span className="font-mono tabular-nums text-ink-bright">
-                      {formatAmountMaybeEstimated(
-                        sums.amortizacion,
-                        isCurrencyEstimated && sums.amortizacion > 0,
-                      )}
-                    </span>
-                  </span>
+                    currencyClassName="ml-1.5 font-sans text-xs font-normal text-ink-muted"
+                  />
                 </div>
               );
             })}
@@ -174,17 +157,17 @@ export function DateDetailModal({ group, wholesaleFx = null, onClose }: DateDeta
         >
           {group.rows.map((row) => {
             const isRowEstimated = isVariableAjuste(row.ajuste);
+            const nominalesLabel =
+              row.nominales === 1
+                ? '1 nominal'
+                : `${formatNominales(row.nominales)} nominales`;
             return (
-              <li key={row.id} className="px-5 py-3.5 space-y-1.5">
+              <li key={row.id} className="px-5 py-3.5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                    <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
                       <span className="font-mono text-sm font-semibold text-ink">
                         {row.ticker}
-                      </span>
-                      <AjusteBadge ajuste={row.ajuste} />
-                      <span aria-hidden="true" className="text-xs text-ink-dim">
-                        ·
                       </span>
                       <span className="font-mono text-xs text-ink-bright">{row.moneda}</span>
                       <span aria-hidden="true" className="text-xs text-ink-dim">
@@ -192,41 +175,19 @@ export function DateDetailModal({ group, wholesaleFx = null, onClose }: DateDeta
                       </span>
                       <span className="text-xs text-ink-muted">{row.tipo}</span>
                     </div>
-                    <p className="mt-0.5 text-xs text-ink-secondary leading-snug">{row.nombre}</p>
+                    <p className="mt-1 text-xs text-ink-muted tabular-nums">{nominalesLabel}</p>
                   </div>
 
-                  <span className="font-mono tabular-nums text-sm font-semibold text-ink whitespace-nowrap shrink-0">
-                    {formatMoneyMaybeEstimated(row.total, row.moneda, isRowEstimated)}
-                  </span>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-muted">
-                  <span>
-                    Renta{' '}
-                    <span
-                      className={`font-mono tabular-nums ${
-                        row.renta > 0 ? 'text-ink-bright' : 'text-ink-dim'
-                      }`}
-                    >
-                      {formatAmountMaybeEstimated(row.renta, isRowEstimated && row.renta > 0)}
-                    </span>
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span>
-                    Amortización{' '}
-                    <span
-                      className={`font-mono tabular-nums ${
-                        row.amortizacion > 0 ? 'text-ink-bright' : 'text-ink-dim'
-                      }`}
-                    >
-                      {formatAmountMaybeEstimated(
-                        row.amortizacion,
-                        isRowEstimated && row.amortizacion > 0,
-                      )}
-                    </span>
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span className="tabular-nums">{formatNominales(row.nominales)} nom.</span>
+                  <div className="shrink-0 text-right leading-tight pt-0.5">
+                    <CompactAmount
+                      value={row.total}
+                      currency={row.moneda}
+                      isEstimated={isRowEstimated}
+                      align="right"
+                      numberClassName="font-mono tabular-nums text-sm font-semibold text-ink"
+                      currencyClassName="ml-1 font-sans text-[11px] font-normal text-ink-muted"
+                    />
+                  </div>
                 </div>
               </li>
             );

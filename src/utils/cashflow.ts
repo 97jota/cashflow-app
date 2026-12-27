@@ -117,6 +117,53 @@ export function formatMoney(value: number, moneda: string): string {
   return `${formatAmount(value)} ${moneda}`;
 }
 
+export function formatSummaryAmount(value: number): { display: string; isCompact: boolean } {
+  const abs = Math.abs(value);
+  const sign = value < 0 ? '-' : '';
+
+  if (abs >= 1_000_000_000) {
+    const formatted = new Intl.NumberFormat('es-AR', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(abs / 1_000_000_000);
+    return { display: `${sign}${formatted} B`, isCompact: true };
+  }
+
+  if (abs >= 1_000_000) {
+    const formatted = new Intl.NumberFormat('es-AR', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(abs / 1_000_000);
+    return { display: `${sign}${formatted} M`, isCompact: true };
+  }
+
+  if (abs > 100_000) {
+    const inThousands = abs / 1_000;
+    if (Math.round(inThousands * 10) / 10 >= 1_000) {
+      const formatted = new Intl.NumberFormat('es-AR', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }).format(abs / 1_000_000);
+      return { display: `${sign}${formatted} M`, isCompact: true };
+    }
+    const formatted = new Intl.NumberFormat('es-AR', {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    }).format(inThousands);
+    return { display: `${sign}${formatted} K`, isCompact: true };
+  }
+
+  if (abs >= 1_000) {
+    const formatted = new Intl.NumberFormat('es-AR', {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(value);
+    return { display: formatted, isCompact: false };
+  }
+
+  return { display: formatAmount(value), isCompact: false };
+}
+
 export function formatAmountMaybeEstimated(value: number, isEstimated: boolean): string {
   const formatted = formatAmount(value);
   return isEstimated ? `~ ${formatted}` : formatted;

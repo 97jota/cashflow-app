@@ -176,9 +176,7 @@ export default function App() {
   const {
     daysBefore: notificationDays,
     permission: notificationPermission,
-    feedback: notificationFeedback,
     selectDaysBefore: handleChangeNotificationDays,
-    sendTestNotification: handleTestNotification,
   } = usePaymentNotifications(summary.nextPaymentDate);
 
   const nextPaymentDateGroup = useMemo<DateGroup | null>(() => {
@@ -270,6 +268,11 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-canvas text-ink">
+      {/* Solid safe-area shield behind the system status bar when scrolling edge-to-edge */}
+      <div
+        aria-hidden="true"
+        className="fixed top-0 left-0 right-0 z-30 h-[env(safe-area-inset-top)] bg-canvas pointer-events-none"
+      />
       <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-[calc(1rem+env(safe-area-inset-top))] sm:pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(7.5rem+env(safe-area-inset-bottom))]">
         {/* Offline notice */}
         {!isOnline && (
@@ -403,9 +406,7 @@ export default function App() {
             onChangeTheme={setTheme}
             notificationDays={notificationDays}
             notificationPermission={notificationPermission}
-            notificationFeedback={notificationFeedback}
             onChangeNotificationDays={(days) => void handleChangeNotificationDays(days)}
-            onTestNotification={() => void handleTestNotification()}
           />
         )}
       </main>
