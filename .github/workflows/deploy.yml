@@ -23,13 +23,26 @@ jobs:
       - name: Configurar Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
 
       - name: Instalar dependencias
         run: npm install --legacy-peer-deps
 
       - name: Compilar la app (Vite)
         run: npm run build -- --base=/cashflow-app/
+
+      - name: Generar dist.zip y version.json para OTA
+        run: |
+          cd dist
+          zip -r ../dist.zip .
+          cd ..
+          mv dist.zip dist/dist.zip
+          cat <<EOF > dist/version.json
+          {
+            "version": "1.0.${{ github.run_number }}",
+            "url": "https://97jota.github.io/cashflow-app/dist.zip"
+          }
+          EOF
 
       - name: Subir artefacto de Pages
         uses: actions/upload-pages-artifact@v3
