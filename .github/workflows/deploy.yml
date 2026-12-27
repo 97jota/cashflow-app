@@ -28,15 +28,19 @@ jobs:
       - name: Instalar dependencias
         run: npm install --legacy-peer-deps
 
-      - name: Compilar la app (Vite)
+      - name: Compilar la app para OTA (rutas relativas)
+        run: |
+          npm run build -- --base=./
+          cd dist
+          zip -r ../dist-ota.zip .
+          cd ..
+
+      - name: Compilar la app (Vite para GitHub Pages)
         run: npm run build -- --base=/cashflow-app/
 
-      - name: Generar dist.zip y version.json para OTA
+      - name: Agregar dist.zip y version.json para OTA
         run: |
-          cd dist
-          zip -r ../dist.zip .
-          cd ..
-          mv dist.zip dist/dist.zip
+          mv dist-ota.zip dist/dist.zip
           cat <<EOF > dist/version.json
           {
             "version": "1.0.${{ github.run_number }}",
