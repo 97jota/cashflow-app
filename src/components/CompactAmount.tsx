@@ -179,6 +179,7 @@ export function CompactAmount({
             ref={popoverRef}
             id={popoverId}
             role="dialog"
+            data-compact-amount-popover="true"
             aria-label={isEstimated ? 'Monto estimado exacto' : 'Monto exacto'}
             onClick={(e) => e.stopPropagation()}
             onPointerDown={(e) => e.stopPropagation()}

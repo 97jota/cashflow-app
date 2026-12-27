@@ -1,15 +1,17 @@
 import type { WholesaleFxRate } from '../types';
 
 export const WHOLESALE_FX_URL = 'https://dolarapi.com/v1/dolares/mayorista';
+export const MEP_FX_URL = 'https://dolarapi.com/v1/dolares/bolsa';
 
 const FX_CACHE_KEY = 'mff_tc_mayorista_cache_v1';
+const MEP_FX_CACHE_KEY = 'mff_tc_mep_cache_v1';
 
 interface DolarApiResponse {
   venta?: unknown;
   fechaActualizacion?: unknown;
 }
 
-function normalizeWholesaleFx(raw: unknown): WholesaleFxRate | null {
+function normalizeFxRate(raw: unknown): WholesaleFxRate | null {
   if (!raw || typeof raw !== 'object') return null;
   const data = raw as DolarApiResponse;
   const venta = typeof data.venta === 'number' ? data.venta : Number(data.venta);
@@ -23,41 +25,61 @@ function normalizeWholesaleFx(raw: unknown): WholesaleFxRate | null {
   return { venta, fechaActualizacion };
 }
 
-export function readCachedWholesaleFx(): WholesaleFxRate | null {
+function readCachedFx(cacheKey: string): WholesaleFxRate | null {
   try {
-    const raw = window.localStorage.getItem(FX_CACHE_KEY);
+    const raw = window.localStorage.getItem(cacheKey);
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
-    return normalizeWholesaleFx(parsed);
+    return normalizeFxRate(parsed);
   } catch {
     return null;
   }
 }
 
-function saveCachedWholesaleFx(rate: WholesaleFxRate): void {
+function saveCachedFx(cacheKey: string, rate: WholesaleFxRate): void {
   try {
-    window.localStorage.setItem(FX_CACHE_KEY, JSON.stringify(rate));
+    window.localStorage.setItem(cacheKey, JSON.stringify(rate));
   } catch {
     // Ignore storage quota or private-mode errors.
   }
 }
 
-export async function fetchWholesaleFx(): Promise<WholesaleFxRate> {
-  const response = await fetch(WHOLESALE_FX_URL, {
+async function fetchFxRate(
+  url: string,
+  cacheKey: string,
+  label: string,
+): Promise<WholesaleFxRate> {
+  const response = await fetch(url, {
     method: 'GET',
     cache: 'no-store',
   });
 
   if (!response.ok) {
-    throw new Error(`No se pudo obtener la cotización mayorista (error ${response.status}).`);
+    throw new Error(`No se pudo obtener la cotización ${label} (error ${response.status}).`);
   }
 
   const json: unknown = await response.json();
-  const normalized = normalizeWholesaleFx(json);
+  const normalized = normalizeFxRate(json);
   if (!normalized) {
-    throw new Error('La respuesta de cotización mayorista no es válida.');
+    throw new Error(`La respuesta de cotización ${label} no es válida.`);
   }
 
-  saveCachedWholesaleFx(normalized);
+  saveCachedFx(cacheKey, normalized);
   return normalized;
+}
+
+export function readCachedWholesaleFx(): WholesaleFxRate | null {
+  return readCachedFx(FX_CACHE_KEY);
+}
+
+export async function fetchWholesaleFx(): Promise<WholesaleFxRate> {
+  return fetchFxRate(WHOLESALE_FX_URL, FX_CACHE_KEY, 'mayorista');
+}
+
+export function readCachedMepFx(): WholesaleFxRate | null {
+  return readCachedFx(MEP_FX_CACHE_KEY);
+}
+
+export async function fetchMepFx(): Promise<WholesaleFxRate> {
+  return fetchFxRate(MEP_FX_URL, MEP_FX_CACHE_KEY, 'MEP');
 }

@@ -1,17 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Maximize2, X } from 'lucide-react';
-import type { CashFlowRow } from '../types';
+import type { CashFlowRow, WholesaleFxRate } from '../types';
 import { formatMoney, normalizeSummaryCurrency } from '../utils/cashflow';
+import { CompactAmount } from './CompactAmount';
 
 type ProjectionGranularity = 'year' | 'month';
-type ProjectionCurrency = 'USD' | 'ARS';
 
 interface ProjectionBucket {
   key: string;
   label: string;
   fullLabel: string;
-  total: number;
+  totalUsd: number;
+  totalArs: number;
+  unifiedUsd: number;
   count: number;
 }
 
@@ -45,30 +47,16 @@ const LONG_MONTHS = [
   'Diciembre',
 ];
 
-function formatCompactTick(value: number): string {
-  if (value === 0) return '0';
-  const abs = Math.abs(value);
-  const fmt = (num: number, maxDecimals: number) =>
-    new Intl.NumberFormat('es-AR', {
-      minimumFractionDigits: 0,
-      maximumFractionDigits: maxDecimals,
-    }).format(num);
-
-  if (abs >= 1_000_000) return `${fmt(value / 1_000_000, 1)} M`;
-  if (abs >= 1_000) return `${fmt(value / 1_000, abs >= 10_000 ? 0 : 1)} mil`;
-  if (abs >= 100) return fmt(value, 0);
-  return fmt(value, 1);
-}
-
 function buildBuckets(
   rows: CashFlowRow[],
-  currency: ProjectionCurrency,
   granularity: ProjectionGranularity,
+  fxRate: number | null,
 ): ProjectionBucket[] {
   const map = new Map<string, ProjectionBucket>();
 
   for (const row of rows) {
-    if (normalizeSummaryCurrency(row.moneda) !== currency) continue;
+    const normalized = normalizeSummaryCurrency(row.moneda);
+    if (normalized !== 'USD' && normalized !== 'ARS') continue;
     const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(row.fecha.trim());
     if (!match) continue;
 
@@ -85,20 +73,32 @@ function buildBuckets(
               key,
               label: year,
               fullLabel: `Año ${year}`,
-              total: 0,
+              totalUsd: 0,
+              totalArs: 0,
+              unifiedUsd: 0,
               count: 0,
             }
           : {
               key,
               label: `${SHORT_MONTHS[monthIndex]} ${year.slice(2)}`,
               fullLabel: `${LONG_MONTHS[monthIndex]} ${year}`,
-              total: 0,
+              totalUsd: 0,
+              totalArs: 0,
+              unifiedUsd: 0,
               count: 0,
             };
       map.set(key, bucket);
     }
 
-    bucket.total += row.total;
+    if (normalized === 'USD') {
+      bucket.totalUsd += row.total;
+      bucket.unifiedUsd += row.total;
+    } else {
+      bucket.totalArs += row.total;
+      if (fxRate !== null && fxRate > 0) {
+        bucket.unifiedUsd += row.total / fxRate;
+      }
+    }
     bucket.count += 1;
   }
 
@@ -108,13 +108,9 @@ function buildBuckets(
 function ProjectionSelectors({
   granularity,
   onChangeGranularity,
-  currency,
-  onChangeCurrency,
 }: {
   granularity: ProjectionGranularity;
   onChangeGranularity: (next: ProjectionGranularity) => void;
-  currency: ProjectionCurrency;
-  onChangeCurrency: (next: ProjectionCurrency) => void;
 }) {
   return (
     <div
@@ -151,37 +147,6 @@ function ProjectionSelectors({
           Por mes
         </button>
       </div>
-
-      <div
-        role="group"
-        aria-label="Moneda del gráfico"
-        className="inline-flex items-center p-0.5 rounded-xl bg-canvas border border-line"
-      >
-        <button
-          type="button"
-          aria-pressed={currency === 'USD'}
-          onClick={() => onChangeCurrency('USD')}
-          className={`min-h-[32px] px-2.5 py-1 rounded-lg font-mono text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
-            currency === 'USD'
-              ? 'bg-control-active text-ink'
-              : 'text-ink-muted hover:text-ink-bright'
-          }`}
-        >
-          USD
-        </button>
-        <button
-          type="button"
-          aria-pressed={currency === 'ARS'}
-          onClick={() => onChangeCurrency('ARS')}
-          className={`min-h-[32px] px-2.5 py-1 rounded-lg font-mono text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
-            currency === 'ARS'
-              ? 'bg-control-active text-ink'
-              : 'text-ink-muted hover:text-ink-bright'
-          }`}
-        >
-          ARS
-        </button>
-      </div>
     </div>
   );
 }
@@ -189,32 +154,43 @@ function ProjectionSelectors({
 interface CashFlowProjectionCardProps {
   rows: CashFlowRow[];
   isLoading: boolean;
+  mepFx?: WholesaleFxRate | null;
 }
 
-export function CashFlowProjectionCard({ rows, isLoading }: CashFlowProjectionCardProps) {
+export function CashFlowProjectionCard({
+  rows,
+  isLoading,
+  mepFx = null,
+}: CashFlowProjectionCardProps) {
   const [granularity, setGranularity] = useState<ProjectionGranularity>('year');
-  const [currency, setCurrency] = useState<ProjectionCurrency>('USD');
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const pointerDownOnBackdropRef = useRef(false);
 
+  const fxRate =
+    mepFx && Number.isFinite(mepFx.venta) && mepFx.venta > 0 ? mepFx.venta : null;
+
   const buckets = useMemo(
-    () => buildBuckets(rows, currency, granularity),
-    [rows, currency, granularity],
+    () => buildBuckets(rows, granularity, fxRate),
+    [rows, granularity, fxRate],
   );
 
-  const maxTotal = useMemo(() => {
+  const maxUnifiedUsd = useMemo(() => {
     let max = 0;
     for (const bucket of buckets) {
-      if (bucket.total > max) max = bucket.total;
+      if (bucket.unifiedUsd > max) max = bucket.unifiedUsd;
     }
     return max;
   }, [buckets]);
 
-  const grandTotal = useMemo(() => {
-    let sum = 0;
-    for (const bucket of buckets) sum += bucket.total;
-    return sum;
+  const { grandTotalUsd, grandTotalArs } = useMemo(() => {
+    let usd = 0;
+    let ars = 0;
+    for (const bucket of buckets) {
+      usd += bucket.totalUsd;
+      ars += bucket.totalArs;
+    }
+    return { grandTotalUsd: usd, grandTotalArs: ars };
   }, [buckets]);
 
   const activeBucket = useMemo(() => {
@@ -226,10 +202,10 @@ export function CashFlowProjectionCard({ rows, isLoading }: CashFlowProjectionCa
     return buckets[0];
   }, [buckets, selectedKey]);
 
-  // Reset selected bar when currency/granularity changes so readout always stays fresh.
+  // Reset selected bar when granularity changes so readout always stays fresh.
   useEffect(() => {
     setSelectedKey(null);
-  }, [currency, granularity]);
+  }, [granularity]);
 
   // Lock body scroll while expanded modal is open.
   useEffect(() => {
@@ -270,7 +246,22 @@ export function CashFlowProjectionCard({ rows, isLoading }: CashFlowProjectionCa
     );
   }
 
-  const hasData = buckets.length > 0 && maxTotal > 0;
+  const hasData = buckets.length > 0 && maxUnifiedUsd > 0;
+  const hasUsd = grandTotalUsd > 0;
+  const hasArs = grandTotalArs > 0;
+  const formattedFxRate =
+    fxRate !== null
+      ? new Intl.NumberFormat('es-AR', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        }).format(fxRate)
+      : null;
+  const fxNote = hasArs
+    ? formattedFxRate
+      ? `Gráfico unificado en USD (TC MEP: $${formattedFxRate})`
+      : 'TC MEP no disponible: las barras solo reflejan cobros en USD.'
+    : null;
+
   const shouldScrollPreview = granularity === 'month' || buckets.length > 7;
   const shouldScrollExpanded = granularity === 'month' || buckets.length > 8;
 
@@ -299,8 +290,6 @@ export function CashFlowProjectionCard({ rows, isLoading }: CashFlowProjectionCa
           <ProjectionSelectors
             granularity={granularity}
             onChangeGranularity={setGranularity}
-            currency={currency}
-            onChangeCurrency={setCurrency}
           />
         </div>
 
@@ -314,7 +303,7 @@ export function CashFlowProjectionCard({ rows, isLoading }: CashFlowProjectionCa
           {!hasData ? (
             <div className="h-[144px] rounded-xl border border-dashed border-line bg-canvas/50 flex items-center justify-center px-4 text-center">
               <p className="text-xs text-ink-muted">
-                Sin cobros proyectados en esta moneda
+                Sin cobros proyectados
               </p>
             </div>
           ) : (
@@ -336,7 +325,7 @@ export function CashFlowProjectionCard({ rows, isLoading }: CashFlowProjectionCa
                   }`}
                 >
                   {buckets.map((bucket) => {
-                    const heightPct = (bucket.total / maxTotal) * 100;
+                    const heightPct = (bucket.unifiedUsd / maxUnifiedUsd) * 100;
                     return (
                       <div
                         key={bucket.key}
@@ -363,6 +352,9 @@ export function CashFlowProjectionCard({ rows, isLoading }: CashFlowProjectionCa
               </div>
             </div>
           )}
+          {fxNote && hasData && (
+            <p className="mt-2 text-[11px] text-ink-muted leading-snug">{fxNote}</p>
+          )}
         </button>
       </section>
 
@@ -371,7 +363,11 @@ export function CashFlowProjectionCard({ rows, isLoading }: CashFlowProjectionCa
         createPortal(
           <div
             className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-[var(--theme-backdrop)] backdrop-blur-sm sm:px-4 sm:py-6"
-            onPointerDown={(event) => {
+            onPointerDownCapture={(event) => {
+              if (document.querySelector('[data-compact-amount-popover="true"]')) {
+                pointerDownOnBackdropRef.current = false;
+                return;
+              }
               pointerDownOnBackdropRef.current = event.target === event.currentTarget;
             }}
             onClick={(event) => {
@@ -396,19 +392,30 @@ export function CashFlowProjectionCard({ rows, isLoading }: CashFlowProjectionCa
                   >
                     Proyección de cobros
                   </h2>
-                  <p className="mt-0.5 text-xs text-ink-muted">
+                  <p className="mt-0.5 text-xs text-ink-muted flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
                     {hasData ? (
                       <>
-                        Total acumulado:{' '}
-                        <span className="font-mono tabular-nums font-medium text-ink-bright">
-                          {formatMoney(grandTotal, currency)}
-                        </span>
+                        <span>Total acumulado:</span>
+                        {(hasUsd || !hasArs) && (
+                          <CompactAmount
+                            value={grandTotalUsd}
+                            currency="USD"
+                            numberClassName="font-mono tabular-nums font-medium text-ink-bright"
+                            currencyClassName="ml-1 font-sans text-[11px] font-normal text-ink-muted"
+                          />
+                        )}
+                        {hasUsd && hasArs && <span aria-hidden="true">·</span>}
+                        {hasArs && (
+                          <CompactAmount
+                            value={grandTotalArs}
+                            currency="ARS"
+                            numberClassName="font-mono tabular-nums font-medium text-ink-bright"
+                            currencyClassName="ml-1 font-sans text-[11px] font-normal text-ink-muted"
+                          />
+                        )}
                       </>
                     ) : (
                       'Solo pagos futuros de tu cartera actual'
-                    )}
-                    {currency === 'USD' && hasData && (
-                      <span> · Incluye USD y CCL</span>
                     )}
                   </p>
                 </div>
@@ -428,8 +435,6 @@ export function CashFlowProjectionCard({ rows, isLoading }: CashFlowProjectionCa
                 <ProjectionSelectors
                   granularity={granularity}
                   onChangeGranularity={setGranularity}
-                  currency={currency}
-                  onChangeCurrency={setCurrency}
                 />
               </div>
 
@@ -438,7 +443,7 @@ export function CashFlowProjectionCard({ rows, isLoading }: CashFlowProjectionCa
                 {!hasData ? (
                   <div className="flex-1 min-h-[240px] rounded-xl border border-dashed border-line bg-canvas/50 flex items-center justify-center px-6 text-center">
                     <p className="text-sm text-ink-muted">
-                      Sin cobros proyectados en esta moneda
+                      Sin cobros proyectados
                     </p>
                   </div>
                 ) : (
@@ -448,9 +453,9 @@ export function CashFlowProjectionCard({ rows, isLoading }: CashFlowProjectionCa
                       <div
                         role="status"
                         aria-live="polite"
-                        className="rounded-xl border border-accent-border bg-accent-soft px-4 py-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 shrink-0"
+                        className="rounded-xl border border-accent-border bg-accent-soft px-4 py-3 flex items-center justify-between gap-4 shrink-0"
                       >
-                        <div className="flex items-baseline gap-2">
+                        <div className="min-w-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                           <span className="text-sm font-semibold text-ink">
                             {activeBucket.fullLabel}
                           </span>
@@ -459,31 +464,36 @@ export function CashFlowProjectionCard({ rows, isLoading }: CashFlowProjectionCa
                             {activeBucket.count === 1 ? 'cobro' : 'cobros'}
                           </span>
                         </div>
-                        <span className="font-mono tabular-nums text-base font-bold text-accent-text">
-                          {formatMoney(activeBucket.total, currency)}
-                        </span>
+                        <div className="flex flex-col items-end gap-0.5 shrink-0">
+                          {(activeBucket.totalUsd > 0 || activeBucket.totalArs === 0) && (
+                            <CompactAmount
+                              value={activeBucket.totalUsd}
+                              currency="USD"
+                              align="right"
+                              numberClassName="font-mono tabular-nums text-base font-bold text-accent-text"
+                              currencyClassName="ml-1 font-sans text-xs font-normal text-ink-muted"
+                            />
+                          )}
+                          {activeBucket.totalArs > 0 && (
+                            <CompactAmount
+                              value={activeBucket.totalArs}
+                              currency="ARS"
+                              align="right"
+                              numberClassName="font-mono tabular-nums text-base font-bold text-accent-text"
+                              currencyClassName="ml-1 font-sans text-xs font-normal text-ink-muted"
+                            />
+                          )}
+                        </div>
                       </div>
                     )}
 
-                    {/* Larger scrollable bar chart */}
-                    <div className="h-[290px] sm:h-[320px] shrink-0 rounded-xl bg-surface-alt border border-line px-3 sm:px-4 pt-5 pb-3 flex gap-2.5">
-                      {/* Y-axis reference labels */}
-                      <div
-                        aria-hidden="true"
-                        className="w-12 sm:w-14 shrink-0 pb-7 pt-5 flex flex-col justify-between items-end text-[10px] sm:text-[11px] font-mono tabular-nums text-ink-muted"
-                      >
-                        <span className="whitespace-nowrap">{formatCompactTick(maxTotal)}</span>
-                        <span className="whitespace-nowrap">
-                          {formatCompactTick(maxTotal / 2)}
-                        </span>
-                        <span className="whitespace-nowrap">0</span>
-                      </div>
-
+                    {/* Larger scrollable bar chart (unified in USD) */}
+                    <div className="h-[290px] sm:h-[320px] shrink-0 rounded-xl bg-surface-alt border border-line px-3 sm:px-4 pt-5 pb-3 flex">
                       <div className="relative flex-1 min-w-0 flex">
                         {/* Gridlines */}
                         <div
                           aria-hidden="true"
-                          className="pointer-events-none absolute inset-x-0 top-5 bottom-7 flex flex-col justify-between"
+                          className="pointer-events-none absolute inset-x-0 top-0 bottom-7 flex flex-col justify-between"
                         >
                           <div className="border-t border-dashed border-line" />
                           <div className="border-t border-dashed border-line" />
@@ -498,8 +508,15 @@ export function CashFlowProjectionCard({ rows, isLoading }: CashFlowProjectionCa
                           }`}
                         >
                           {buckets.map((bucket) => {
-                            const heightPct = (bucket.total / maxTotal) * 100;
+                            const heightPct = (bucket.unifiedUsd / maxUnifiedUsd) * 100;
                             const isActive = activeBucket?.key === bucket.key;
+                            const ariaParts: string[] = [];
+                            if (bucket.totalUsd > 0) {
+                              ariaParts.push(formatMoney(bucket.totalUsd, 'USD'));
+                            }
+                            if (bucket.totalArs > 0) {
+                              ariaParts.push(formatMoney(bucket.totalArs, 'ARS'));
+                            }
                             return (
                               <button
                                 key={bucket.key}
@@ -507,22 +524,12 @@ export function CashFlowProjectionCard({ rows, isLoading }: CashFlowProjectionCa
                                 onClick={() => setSelectedKey(bucket.key)}
                                 onMouseEnter={() => setSelectedKey(bucket.key)}
                                 onFocus={() => setSelectedKey(bucket.key)}
-                                aria-label={`${bucket.fullLabel}: ${formatMoney(bucket.total, currency)}`}
+                                aria-label={`${bucket.fullLabel}: ${ariaParts.join(' y ')}`}
                                 aria-pressed={isActive}
                                 className={`h-full flex flex-col justify-end items-center group cursor-pointer focus:outline-none ${
                                   shouldScrollExpanded ? 'w-14 sm:w-16 shrink-0' : 'flex-1 min-w-0'
                                 }`}
                               >
-                                <span
-                                  className={`mb-1 h-4 text-[10px] leading-none font-mono tabular-nums whitespace-nowrap transition-colors ${
-                                    isActive
-                                      ? 'text-accent-text font-semibold'
-                                      : 'text-ink-muted group-hover:text-ink-bright'
-                                  }`}
-                                >
-                                  {formatCompactTick(bucket.total)}
-                                </span>
-
                                 <div className="w-full flex-1 min-h-0 flex items-end justify-center px-1">
                                   <span
                                     className={`w-full max-w-[48px] rounded-t-lg transition-all duration-200 ${
@@ -552,11 +559,16 @@ export function CashFlowProjectionCard({ rows, isLoading }: CashFlowProjectionCa
                       </div>
                     </div>
 
-                    {shouldScrollExpanded && (
-                      <p className="text-[11px] text-ink-muted text-center shrink-0">
-                        Deslizá horizontalmente para ver todos los períodos · Tocá una barra para
-                        ver el monto exacto.
-                      </p>
+                    {(fxNote || shouldScrollExpanded) && (
+                      <div className="space-y-1 text-[11px] text-ink-muted text-center shrink-0">
+                        {fxNote && <p>{fxNote}</p>}
+                        {shouldScrollExpanded && (
+                          <p>
+                            Deslizá horizontalmente para ver todos los períodos · Tocá una barra
+                            para ver el detalle.
+                          </p>
+                        )}
+                      </div>
                     )}
                   </>
                 )}

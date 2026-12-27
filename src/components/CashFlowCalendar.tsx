@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import { ChevronDown, ChevronRight, SlidersHorizontal } from 'lucide-react';
 import type { CashFlowRow, CurrencyTotals, WholesaleFxRate } from '../types';
 import {
@@ -26,6 +26,10 @@ interface CashFlowCalendarProps {
   onChangeSelectedTickers: (tickers: string[]) => void;
   selectedCurrency: CalendarCurrencyFilter;
   onChangeSelectedCurrency: (currency: CalendarCurrencyFilter) => void;
+  expandedYears: Set<number>;
+  onChangeExpandedYears: Dispatch<SetStateAction<Set<number>>>;
+  expandedMonths: Set<string>;
+  onChangeExpandedMonths: Dispatch<SetStateAction<Set<string>>>;
   wholesaleFx?: WholesaleFxRate | null;
   onGoToPortfolio?: () => void;
 }
@@ -85,11 +89,13 @@ export function CashFlowCalendar({
   onChangeSelectedTickers,
   selectedCurrency,
   onChangeSelectedCurrency,
+  expandedYears,
+  onChangeExpandedYears,
+  expandedMonths,
+  onChangeExpandedMonths,
   wholesaleFx = null,
   onGoToPortfolio,
 }: CashFlowCalendarProps) {
-  const [collapsedYears, setCollapsedYears] = useState<Set<number>>(() => new Set());
-  const [expandedMonths, setExpandedMonths] = useState<Set<string>>(() => new Set());
   const [isTotalsExpanded, setIsTotalsExpanded] = useState<boolean>(false);
   const [isFiltersOpen, setIsFiltersOpen] = useState<boolean>(false);
   const [selectedDateIso, setSelectedDateIso] = useState<string | null>(null);
@@ -264,7 +270,7 @@ export function CashFlowCalendar({
   );
 
   function toggleYear(year: number) {
-    setCollapsedYears((prev) => {
+    onChangeExpandedYears((prev) => {
       const next = new Set(prev);
       if (next.has(year)) {
         next.delete(year);
@@ -276,7 +282,7 @@ export function CashFlowCalendar({
   }
 
   function toggleMonth(monthKey: string) {
-    setExpandedMonths((prev) => {
+    onChangeExpandedMonths((prev) => {
       const next = new Set(prev);
       if (next.has(monthKey)) {
         next.delete(monthKey);
@@ -415,7 +421,7 @@ export function CashFlowCalendar({
 
                 <tbody>
                   {yearGroups.map((group, idx) => {
-                    const isCollapsed = collapsedYears.has(group.year);
+                    const isCollapsed = !expandedYears.has(group.year);
                     return (
                       <YearTableSection
                         key={group.year}
@@ -527,7 +533,7 @@ export function CashFlowCalendar({
             <div className="md:hidden">
               <div>
               {yearGroups.map((group) => {
-                const isCollapsed = collapsedYears.has(group.year);
+                const isCollapsed = !expandedYears.has(group.year);
                 const yearMeta = formatYearMeta(group.months.length, group.dates.length);
 
                 return (

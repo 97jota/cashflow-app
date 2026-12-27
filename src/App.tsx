@@ -21,7 +21,12 @@ import { usePaymentNotifications } from './hooks/usePaymentNotifications';
 import { usePortfolio } from './hooks/usePortfolio';
 import { useTheme } from './hooks/useTheme';
 import { fetchBondsCatalog, readCachedCatalog } from './services/bondsApi';
-import { fetchWholesaleFx, readCachedWholesaleFx } from './services/fxApi';
+import {
+  fetchMepFx,
+  fetchWholesaleFx,
+  readCachedMepFx,
+  readCachedWholesaleFx,
+} from './services/fxApi';
 import type { BondsCatalog, WholesaleFxRate } from './types';
 import {
   computeCashFlows,
@@ -52,16 +57,21 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('portfolio');
   const [selectedTickers, setSelectedTickers] = useState<string[]>([]);
   const [selectedCurrency, setSelectedCurrency] = useState<CalendarCurrencyFilter>('ALL');
+  const [expandedYears, setExpandedYears] = useState<Set<number>>(() => new Set());
+  const [expandedMonths, setExpandedMonths] = useState<Set<string>>(() => new Set());
   const [isNextPaymentModalOpen, setIsNextPaymentModalOpen] = useState<boolean>(false);
 
   const [wholesaleFx, setWholesaleFx] = useState<WholesaleFxRate | null>(() =>
     readCachedWholesaleFx(),
   );
+  const [mepFx, setMepFx] = useState<WholesaleFxRate | null>(() => readCachedMepFx());
 
   const lastSuccessfulFetchRef = useRef<number>(0);
   const isFetchingRef = useRef<boolean>(false);
   const lastFxFetchRef = useRef<number>(0);
   const isFetchingFxRef = useRef<boolean>(false);
+  const lastMepFxFetchRef = useRef<number>(0);
+  const isFetchingMepFxRef = useRef<boolean>(false);
 
   const loadWholesaleFx = useCallback(async () => {
     if (isFetchingFxRef.current) return;
@@ -74,6 +84,20 @@ export default function App() {
       // Keep last cached wholesale FX rate on failure or offline mode.
     } finally {
       isFetchingFxRef.current = false;
+    }
+  }, []);
+
+  const loadMepFx = useCallback(async () => {
+    if (isFetchingMepFxRef.current) return;
+    isFetchingMepFxRef.current = true;
+    try {
+      const freshMepFx = await fetchMepFx();
+      lastMepFxFetchRef.current = Date.now();
+      setMepFx(freshMepFx);
+    } catch {
+      // Keep last cached MEP FX rate on failure or offline mode.
+    } finally {
+      isFetchingMepFxRef.current = false;
     }
   }, []);
 
@@ -134,7 +158,8 @@ export default function App() {
   useEffect(() => {
     void loadCatalog('initial');
     void loadWholesaleFx();
-  }, [loadCatalog, loadWholesaleFx]);
+    void loadMepFx();
+  }, [loadCatalog, loadWholesaleFx, loadMepFx]);
 
   useEffect(() => {
     const handleVisibilityChange = () => {
@@ -156,11 +181,19 @@ export default function App() {
       ) {
         void loadWholesaleFx();
       }
+
+      const mepElapsed = Date.now() - lastMepFxFetchRef.current;
+      if (
+        !isFetchingMepFxRef.current &&
+        (lastMepFxFetchRef.current === 0 || mepElapsed >= AUTO_REFRESH_COOLDOWN_MS)
+      ) {
+        void loadMepFx();
+      }
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
-  }, [loadCatalog, loadWholesaleFx]);
+  }, [loadCatalog, loadWholesaleFx, loadMepFx]);
 
   useEffect(() => {
     if (!refreshNotice) return;
@@ -342,6 +375,10 @@ export default function App() {
               onChangeSelectedTickers={setSelectedTickers}
               selectedCurrency={selectedCurrency}
               onChangeSelectedCurrency={setSelectedCurrency}
+              expandedYears={expandedYears}
+              onChangeExpandedYears={setExpandedYears}
+              expandedMonths={expandedMonths}
+              onChangeExpandedMonths={setExpandedMonths}
               wholesaleFx={wholesaleFx}
               onGoToPortfolio={() => handleTabChange('portfolio')}
             />
@@ -362,7 +399,11 @@ export default function App() {
               }
             />
 
-            <CashFlowProjectionCard rows={cashFlows} isLoading={isInitialLoading} />
+            <CashFlowProjectionCard
+              rows={cashFlows}
+              isLoading={isInitialLoading}
+              mepFx={mepFx}
+            />
 
             {/* Database status & manual refresh */}
             <section
@@ -396,6 +437,7 @@ export default function App() {
                 onClick={() => {
                   void loadCatalog('manual');
                   void loadWholesaleFx();
+                  void loadMepFx();
                 }}
                 disabled={isInitialLoading || isRefreshing}
                 className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-line-input bg-canvas hover:bg-surface-hover hover:border-line-hover active:scale-[0.99] text-sm font-medium text-ink-button transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
