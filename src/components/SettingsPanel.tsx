@@ -18,9 +18,9 @@ const THEME_OPTIONS: ThemeOption[] = [
   {
     id: 'light',
     label: 'Claro',
-    canvas: '#f4f6f9',
-    surface: '#ffffff',
-    border: '#cbd5e1',
+    canvas: '#ffffff',
+    surface: '#f3f5f8',
+    border: '#c3cdd9',
     textBar: '#334155',
   },
   {
@@ -35,8 +35,8 @@ const THEME_OPTIONS: ThemeOption[] = [
     id: 'amoled',
     label: 'AMOLED',
     canvas: '#000000',
-    surface: '#0a0a0a',
-    border: '#262626',
+    surface: '#111111',
+    border: '#363636',
     textBar: '#a3a3a3',
   },
   {
@@ -82,11 +82,11 @@ export function SettingsPanel({
 
   return (
     <div className="space-y-4">
-      <h2 className="text-base font-semibold text-ink">Configuración</h2>
+      <h2 className="text-base font-semibold text-ink px-1.5 sm:px-0">Configuración</h2>
 
       <section
         aria-labelledby="theme-settings-title"
-        className="rounded-2xl bg-surface border border-line p-5"
+        className="rounded-2xl bg-surface border border-line p-4 sm:p-5"
       >
         <div className="mb-4">
           <h3 id="theme-settings-title" className="text-sm font-semibold text-ink">
@@ -165,7 +165,7 @@ export function SettingsPanel({
 
       <section
         aria-labelledby="notifications-settings-title"
-        className="rounded-2xl bg-surface border border-line p-5"
+        className="rounded-2xl bg-surface border border-line p-4 sm:p-5"
       >
         <div className="mb-4">
           <h3 id="notifications-settings-title" className="text-sm font-semibold text-ink">

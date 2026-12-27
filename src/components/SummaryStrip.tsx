@@ -77,7 +77,7 @@ export function SummaryStrip({
         className="scroll-mt-20 rounded-2xl bg-surface border border-line overflow-hidden grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-line"
       >
         {[0, 1, 2].map((idx) => (
-          <div key={idx} className="px-5 py-4 sm:py-5 space-y-2.5">
+          <div key={idx} className="px-4 sm:px-5 py-4 sm:py-5 space-y-2.5">
             <div className="h-3.5 w-32 rounded bg-skeleton animate-pulse" />
             <div className="h-7 w-40 rounded bg-skeleton animate-pulse" />
             <div className="h-3.5 w-36 rounded bg-skeleton-soft animate-pulse" />
@@ -151,17 +151,17 @@ export function SummaryStrip({
             }
           }}
           aria-label={`Ver detalle de cobros del ${formattedNextDate}`}
-          className="w-full text-left px-5 py-4 sm:py-5 flex items-center justify-between gap-3 hover:bg-surface-hover/70 active:bg-surface-hover transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60"
+          className="w-full text-left px-4 sm:px-5 py-4 sm:py-5 flex items-center justify-between gap-3 hover:bg-surface-hover/70 active:bg-surface-hover transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60"
         >
           {nextPaymentContent}
           <ChevronRight aria-hidden="true" className="h-4 w-4 text-ink-muted shrink-0" />
         </div>
       ) : (
-        <div className="px-5 py-4 sm:py-5 flex items-center">{nextPaymentContent}</div>
+        <div className="px-4 sm:px-5 py-4 sm:py-5 flex items-center">{nextPaymentContent}</div>
       )}
 
       {/* 2. Próximos 30 días */}
-      <div className="px-5 py-4 sm:py-5 flex flex-col justify-between">
+      <div className="px-4 sm:px-5 py-4 sm:py-5 flex flex-col justify-between">
         <p className="text-[13px] font-medium text-ink-secondary">Próximos 30 días</p>
         <div className="mt-1.5">
           {!hasPortfolio ? (
@@ -188,7 +188,7 @@ export function SummaryStrip({
       </div>
 
       {/* 3. Total acumulado futuro */}
-      <div className="px-5 py-4 sm:py-5 flex flex-col justify-between">
+      <div className="px-4 sm:px-5 py-4 sm:py-5 flex flex-col justify-between">
         <p className="text-[13px] font-medium text-ink-secondary">Total acumulado futuro</p>
         <div className="mt-1.5">
           {!hasPortfolio ? (

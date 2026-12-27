@@ -259,7 +259,7 @@ export function CashFlowProjectionCard({ rows, isLoading }: CashFlowProjectionCa
       <section
         aria-label="Proyección de cobros"
         aria-busy="true"
-        className="rounded-2xl bg-surface border border-line p-5 space-y-4"
+        className="rounded-2xl bg-surface border border-line p-4 sm:p-5 space-y-4"
       >
         <div className="flex items-center justify-between gap-3">
           <div className="h-4 w-36 rounded bg-skeleton animate-pulse" />
@@ -280,7 +280,7 @@ export function CashFlowProjectionCard({ rows, isLoading }: CashFlowProjectionCa
         aria-labelledby="projection-chart-title"
         className="rounded-2xl bg-surface border border-line overflow-hidden"
       >
-        <div className="px-5 pt-4 pb-3 space-y-3">
+        <div className="px-4 sm:px-5 pt-4 pb-3 space-y-3">
           <div className="flex items-center justify-between gap-3">
             <h3 id="projection-chart-title" className="text-sm font-semibold text-ink">
               Proyección de cobros
@@ -309,7 +309,7 @@ export function CashFlowProjectionCard({ rows, isLoading }: CashFlowProjectionCa
           type="button"
           onClick={() => setIsModalOpen(true)}
           aria-label="Abrir vista ampliada del gráfico de cobros futuros"
-          className="w-full px-5 pb-4 pt-1 text-left hover:bg-surface-hover/40 active:bg-surface-hover/70 transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60"
+          className="w-full px-4 sm:px-5 pb-4 pt-1 text-left hover:bg-surface-hover/40 active:bg-surface-hover/70 transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60"
         >
           {!hasData ? (
             <div className="h-[144px] rounded-xl border border-dashed border-line bg-canvas/50 flex items-center justify-center px-4 text-center">

@@ -135,22 +135,21 @@ export function PortfolioPanel({
   const canAdd = !isLoading && (catalog?.tickers.length ?? 0) > 0;
 
   return (
-    <div>
+    <div className="space-y-4">
+      <div className="px-4 sm:px-0 flex items-baseline justify-between gap-3">
+        <h2 className="text-base font-semibold text-ink">Mi Cartera</h2>
+        {!isLoading && positions.length > 0 && (
+          <span className="text-xs text-ink-muted tabular-nums">
+            {positions.length} {positions.length === 1 ? 'activo' : 'activos'}
+          </span>
+        )}
+      </div>
 
-      <div className="rounded-2xl bg-surface border border-line overflow-hidden">
-        <div className="px-5 py-4 border-b border-line flex items-baseline justify-between gap-3">
-          <h2 className="text-base font-semibold text-ink">Mi Cartera</h2>
-          {!isLoading && positions.length > 0 && (
-            <span className="text-xs text-ink-muted tabular-nums">
-              {positions.length} {positions.length === 1 ? 'activo' : 'activos'}
-            </span>
-          )}
-        </div>
-
+      <div className="rounded-none sm:rounded-2xl bg-surface border-y sm:border border-line overflow-hidden">
         {isLoading ? (
           <div className="divide-y divide-line" aria-busy="true">
             {[0, 1, 2].map((idx) => (
-              <div key={idx} className="px-5 py-4 flex items-center justify-between gap-4">
+              <div key={idx} className="px-4 sm:px-5 py-4 flex items-center justify-between gap-4">
                 <div className="space-y-2 flex-1">
                   <div className="h-4 w-32 rounded bg-skeleton animate-pulse" />
                   <div className="h-3 w-52 rounded bg-skeleton-soft animate-pulse" />
@@ -160,7 +159,7 @@ export function PortfolioPanel({
             ))}
           </div>
         ) : positions.length === 0 ? (
-          <div className="px-6 py-14 text-center max-w-sm mx-auto">
+          <div className="px-4 sm:px-6 py-14 text-center max-w-sm mx-auto">
             <p className="text-base font-medium text-ink">Todavía no cargaste activos</p>
             <p className="mt-1.5 text-sm text-ink-muted leading-relaxed">
               Tocá el botón de abajo para agregar tus bonos u obligaciones negociables y calcular tu
@@ -177,7 +176,7 @@ export function PortfolioPanel({
               return (
                 <li key={pos.ticker}>
                   {isEditing ? (
-                    <div className="px-5 py-4 space-y-2 max-w-md">
+                    <div className="px-4 sm:px-5 py-4 space-y-2 max-w-md">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-mono text-sm font-semibold text-ink">
                           Editar {pos.ticker}
@@ -225,7 +224,7 @@ export function PortfolioPanel({
                       {editError && <p className="text-xs text-danger">{editError}</p>}
                     </div>
                   ) : isConfirmingDelete ? (
-                    <div className="px-5 py-4 flex items-center justify-between gap-3 min-h-[44px]">
+                    <div className="px-4 sm:px-5 py-4 flex items-center justify-between gap-3 min-h-[44px]">
                       <p className="text-sm text-ink">
                         ¿Eliminar <span className="font-mono font-semibold">{pos.ticker}</span>?
                       </p>
@@ -258,7 +257,7 @@ export function PortfolioPanel({
                           setSelectedTickerForModal(pos.ticker);
                         }
                       }}
-                      className="px-5 py-3.5 hover:bg-surface-hover/50 active:bg-surface-hover transition-colors cursor-pointer focus:outline-none focus-visible:bg-surface-hover focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60"
+                      className="px-4 sm:px-5 py-3.5 hover:bg-surface-hover/50 active:bg-surface-hover transition-colors cursor-pointer focus:outline-none focus-visible:bg-surface-hover focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="min-w-0 flex-1 flex items-center gap-1.5 whitespace-nowrap">
@@ -318,7 +317,7 @@ export function PortfolioPanel({
                         </div>
                       </div>
 
-                      <p className="mt-1.5 text-center leading-tight">
+                      <p className="mt-1.5 text-left leading-tight">
                         <span className="font-mono tabular-nums text-[15px] sm:text-base font-semibold text-ink">
                           {formatNominales(pos.nominales)}
                         </span>{' '}
@@ -336,7 +335,7 @@ export function PortfolioPanel({
       </div>
 
       {/* Prominent Add / Sum CTA anchored above the bottom nav on mobile, clean at bottom on desktop */}
-      <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] sm:static mt-5 z-20 flex justify-center sm:justify-end">
+      <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] sm:static mt-5 px-4 sm:px-0 z-20 flex justify-center sm:justify-end">
         <button
           type="button"
           onClick={() => setIsAddModalOpen(true)}

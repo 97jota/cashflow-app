@@ -10,6 +10,11 @@ import {
   formatWholesaleFxRef,
   isVariableAjuste,
 } from '../utils/cashflow';
+import {
+  AjusteBadge,
+  resolveAjusteBadgeCode,
+  type AjusteBadgeCode,
+} from './AjusteBadge';
 import { CompactAmount } from './CompactAmount';
 
 export interface CurrencyBreakdown {
@@ -68,10 +73,23 @@ export function DateDetailModal({ group, wholesaleFx = null, onClose }: DateDeta
   const assetCountLabel =
     group.rows.length === 1 ? '1 activo' : `${group.rows.length} activos`;
 
+  const dayAjusteMap = new Map<AjusteBadgeCode, string>();
+  for (const row of group.rows) {
+    const code = resolveAjusteBadgeCode(row.ajuste);
+    if (code && row.ajuste && !dayAjusteMap.has(code)) {
+      dayAjusteMap.set(code, row.ajuste);
+    }
+  }
+  const dayAjusteEntries = Array.from(dayAjusteMap.entries());
+
   return createPortal(
     <div
       className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-[var(--theme-backdrop)] backdrop-blur-sm sm:px-4 sm:py-6"
-      onPointerDown={(event) => {
+      onPointerDownCapture={(event) => {
+        if (document.querySelector('[data-ajuste-popover="true"]')) {
+          pointerDownOnBackdropRef.current = false;
+          return;
+        }
         pointerDownOnBackdropRef.current = event.target === event.currentTarget;
       }}
       onClick={(event) => {
@@ -114,30 +132,40 @@ export function DateDetailModal({ group, wholesaleFx = null, onClose }: DateDeta
           </button>
         </div>
 
-        {/* Day total summary */}
-        <div className="px-5 py-3.5 bg-surface-alt border-b border-line shrink-0">
-          <p className="text-xs font-medium text-ink-muted">Total del día</p>
-          <div className="mt-1 space-y-1">
-            {group.currencies.map((currency) => {
-              const sums = group.byCurrency[currency];
-              const isCurrencyEstimated = Boolean(group.estimatedCurrencies?.[currency]);
-              return (
-                <div key={currency} className="leading-tight">
-                  <CompactAmount
-                    value={sums.total}
-                    currency={currency}
-                    isEstimated={isCurrencyEstimated}
-                    numberClassName={`font-mono tabular-nums text-lg font-semibold ${
-                      isSoon ? 'text-accent-text' : 'text-ink'
-                    }`}
-                    currencyClassName="ml-1.5 font-sans text-xs font-normal text-ink-muted"
-                  />
-                </div>
-              );
-            })}
+        {/* Standalone day total card */}
+        <div className="mx-5 mt-4 rounded-xl border border-accent-border bg-accent-soft p-4 shrink-0">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-medium text-ink-secondary">Total del día</p>
+              <div className="mt-1.5 space-y-1.5">
+                {group.currencies.map((currency) => {
+                  const sums = group.byCurrency[currency];
+                  const isCurrencyEstimated = Boolean(group.estimatedCurrencies?.[currency]);
+                  return (
+                    <div key={currency} className="leading-tight">
+                      <CompactAmount
+                        value={sums.total}
+                        currency={currency}
+                        isEstimated={isCurrencyEstimated}
+                        numberClassName="font-mono tabular-nums text-xl font-semibold text-accent-text"
+                        currencyClassName="ml-1.5 font-sans text-xs font-normal text-ink-muted"
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {dayAjusteEntries.length > 0 && (
+              <div className="flex flex-wrap justify-end gap-1.5 pt-0.5 shrink-0 max-w-[42%]">
+                {dayAjusteEntries.map(([code, rawAjuste]) => (
+                  <AjusteBadge key={code} ajuste={rawAjuste} />
+                ))}
+              </div>
+            )}
           </div>
           {group.hasEstimated && (
-            <div className="mt-2 space-y-0.5">
+            <div className="mt-2.5 space-y-0.5">
               <p className="text-[11px] text-ink-muted leading-snug">
                 {ESTIMATED_PAYMENTS_NOTE}
               </p>
@@ -148,6 +176,13 @@ export function DateDetailModal({ group, wholesaleFx = null, onClose }: DateDeta
               )}
             </div>
           )}
+        </div>
+
+        {/* Separated asset list heading */}
+        <div className="mt-4 px-5 pb-1.5 shrink-0">
+          <h3 className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
+            Detalle por activo
+          </h3>
         </div>
 
         {/* Per-asset breakdown */}

@@ -266,6 +266,8 @@ export default function App() {
     { id: 'settings', label: 'Configuración', Icon: Settings },
   ];
 
+  const isEdgeToEdgeTab = activeTab === 'portfolio' || activeTab === 'calendar';
+
   return (
     <div className="min-h-screen flex flex-col bg-canvas text-ink">
       {/* Solid safe-area shield behind the system status bar when scrolling edge-to-edge */}
@@ -273,12 +275,18 @@ export default function App() {
         aria-hidden="true"
         className="fixed top-0 left-0 right-0 z-30 h-[env(safe-area-inset-top)] bg-canvas pointer-events-none"
       />
-      <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-[calc(1rem+env(safe-area-inset-top))] sm:pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(7.5rem+env(safe-area-inset-bottom))]">
+      <main
+        className={`flex-1 w-full max-w-5xl mx-auto sm:px-6 pt-[calc(1rem+env(safe-area-inset-top))] sm:pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(7.5rem+env(safe-area-inset-bottom))] ${
+          isEdgeToEdgeTab ? 'px-0' : 'px-2.5'
+        }`}
+      >
         {/* Offline notice */}
         {!isOnline && (
           <div
             role="status"
-            className="mb-4 rounded-xl border border-warning-border bg-warning-bg px-4 py-2.5 flex items-center gap-2.5 text-xs sm:text-sm text-warning-strong"
+            className={`mb-4 rounded-xl border border-warning-border bg-warning-bg px-4 py-2.5 flex items-center gap-2.5 text-xs sm:text-sm text-warning-strong ${
+              isEdgeToEdgeTab ? 'mx-2.5 sm:mx-0' : ''
+            }`}
           >
             <WifiOff aria-hidden="true" className="h-4 w-4 shrink-0" />
             <span>Sin conexión · Mostrando datos guardados en el dispositivo.</span>
@@ -289,6 +297,8 @@ export default function App() {
           <div
             role="alert"
             className={`mb-4 rounded-xl border px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm ${
+              isEdgeToEdgeTab ? 'mx-2.5 sm:mx-0' : ''
+            } ${
               usingCachedCopy
                 ? 'border-warning-border bg-warning-bg text-warning-strong'
                 : 'border-danger-border bg-danger-bg text-danger-strong'
@@ -340,7 +350,7 @@ export default function App() {
 
         {activeTab === 'summary' && (
           <div className="space-y-4">
-            <h2 className="text-base font-semibold text-ink">Resumen</h2>
+            <h2 className="text-base font-semibold text-ink px-1.5 sm:px-0">Resumen</h2>
 
             <SummaryStrip
               summary={summary}
@@ -357,7 +367,7 @@ export default function App() {
             {/* Database status & manual refresh */}
             <section
               aria-label="Base de datos de flujos"
-              className="rounded-2xl bg-surface border border-line p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              className="rounded-2xl bg-surface border border-line p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
             >
               <div className="space-y-1 min-w-0">
                 <h3 className="text-sm font-semibold text-ink">Base de datos</h3>

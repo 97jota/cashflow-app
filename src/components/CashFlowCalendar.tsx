@@ -294,9 +294,9 @@ export function CashFlowCalendar({
 
   return (
     <>
-      <div className="rounded-2xl bg-surface border border-line overflow-hidden">
+      <div className="space-y-4">
         {/* Header & single Filtros trigger */}
-        <div className="px-5 py-4 border-b border-line flex items-start justify-between gap-3">
+        <div className="px-4 sm:px-0 flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-base font-semibold text-ink">Calendario de cobros</h2>
             {!isLoading && hasPortfolio && (
@@ -337,38 +337,39 @@ export function CashFlowCalendar({
           )}
         </div>
 
-        {/* Body states */}
-        {isLoading ? (
-          <div className="divide-y divide-line" aria-busy="true">
-            {[0, 1, 2, 3, 4].map((idx) => (
-              <div key={idx} className="px-5 py-4 flex items-center justify-between gap-4">
-                <div className="space-y-2 flex-1">
-                  <div className="h-4 w-40 rounded bg-skeleton animate-pulse" />
-                  <div className="h-3 w-56 rounded bg-skeleton-soft animate-pulse" />
+        <div className="rounded-none sm:rounded-2xl bg-canvas border-y sm:border border-line overflow-hidden">
+          {/* Body states */}
+          {isLoading ? (
+            <div className="divide-y divide-line" aria-busy="true">
+              {[0, 1, 2, 3, 4].map((idx) => (
+                <div key={idx} className="px-4 sm:px-5 py-4 flex items-center justify-between gap-4">
+                  <div className="space-y-2 flex-1">
+                    <div className="h-4 w-40 rounded bg-skeleton animate-pulse" />
+                    <div className="h-3 w-56 rounded bg-skeleton-soft animate-pulse" />
+                  </div>
+                  <div className="h-4 w-24 rounded bg-skeleton animate-pulse" />
                 </div>
-                <div className="h-4 w-24 rounded bg-skeleton animate-pulse" />
-              </div>
-            ))}
-          </div>
-        ) : !hasPortfolio ? (
-          <div className="px-6 py-14 text-center max-w-md mx-auto">
-            <p className="text-base font-medium text-ink">Tu calendario está vacío</p>
-            <p className="mt-1.5 text-sm text-ink-muted leading-relaxed">
-              Agregá bonos u obligaciones negociables en Mi Cartera para ver todos tus cobros
-              futuros ordenados por fecha.
-            </p>
-            {onGoToPortfolio && (
-              <button
-                type="button"
-                onClick={onGoToPortfolio}
-                className="mt-5 min-h-[44px] inline-flex items-center justify-center rounded-xl bg-accent hover:bg-accent-hover text-accent-ink font-semibold text-sm px-5 py-2.5 transition-colors cursor-pointer"
-              >
-                Ir a Mi Cartera
-              </button>
-            )}
-          </div>
-        ) : dateGroups.length === 0 ? (
-          <div className="px-6 py-12 text-center max-w-md mx-auto">
+              ))}
+            </div>
+          ) : !hasPortfolio ? (
+            <div className="px-4 sm:px-6 py-14 text-center max-w-md mx-auto">
+              <p className="text-base font-medium text-ink">Tu calendario está vacío</p>
+              <p className="mt-1.5 text-sm text-ink-muted leading-relaxed">
+                Agregá bonos u obligaciones negociables en Mi Cartera para ver todos tus cobros
+                futuros ordenados por fecha.
+              </p>
+              {onGoToPortfolio && (
+                <button
+                  type="button"
+                  onClick={onGoToPortfolio}
+                  className="mt-5 min-h-[44px] inline-flex items-center justify-center rounded-xl bg-accent hover:bg-accent-hover text-accent-ink font-semibold text-sm px-5 py-2.5 transition-colors cursor-pointer"
+                >
+                  Ir a Mi Cartera
+                </button>
+              )}
+            </div>
+          ) : dateGroups.length === 0 ? (
+            <div className="px-4 sm:px-6 py-12 text-center max-w-md mx-auto">
             <p className="text-base font-medium text-ink">
               {isFiltered
                 ? 'No hay cobros para los filtros seleccionados'
@@ -431,7 +432,7 @@ export function CashFlowCalendar({
                 </tbody>
 
                 <tfoot>
-                  <tr aria-hidden="true" className="h-2 bg-surface">
+                  <tr aria-hidden="true" className="h-2 bg-canvas">
                     <td colSpan={2} className="p-0" />
                   </tr>
                   <tr className="bg-cal-total-bg border-t-2 border-b border-t-cal-total-border border-b-cal-total-border">
@@ -532,13 +533,13 @@ export function CashFlowCalendar({
                 return (
                   <div
                     key={group.year}
-                    className="mt-1.5 first:mt-0 border-t-2 border-cal-year-border first:border-t-0"
+                    className="mt-2 first:mt-0"
                   >
                     <button
                       type="button"
                       onClick={() => toggleYear(group.year)}
                       aria-expanded={!isCollapsed}
-                      className="w-full min-h-[48px] bg-cal-year-bg hover:bg-cal-year-hover active:bg-cal-year-hover border-l-4 border-l-cal-year-accent border-b border-b-cal-year-border px-4 py-2.5 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60"
+                      className="w-full min-h-[54px] bg-surface hover:bg-surface-hover active:bg-surface-hover border-l-4 border-l-cal-year-accent border-y border-line-strong px-4 py-3.5 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60"
                     >
                       <span className="flex items-center gap-2 min-w-0">
                         <ChevronDown
@@ -547,23 +548,18 @@ export function CashFlowCalendar({
                             isCollapsed ? '-rotate-90' : 'rotate-0'
                           }`}
                         />
-                        <span className="text-[15px] font-bold text-ink tabular-nums truncate">
+                        <span className="text-base font-bold tracking-tight text-ink tabular-nums truncate">
                           {group.year}
-                          <span className="text-xs font-normal text-ink-secondary">
+                          <span className="text-xs font-normal tracking-normal text-ink-secondary">
                             <span aria-hidden="true"> · </span>
                             {yearMeta}
-                            {group.hasEstimated && (
-                              <span title={ESTIMATED_PAYMENTS_NOTE}>
-                                <span aria-hidden="true"> · </span>~
-                              </span>
-                            )}
                           </span>
                         </span>
                       </span>
                     </button>
 
                     {!isCollapsed && (
-                      <div className="divide-y divide-cal-date-border">
+                      <div className="divide-y divide-line">
                         {group.months.map((monthGroup) => {
                           const isMonthExpanded = expandedMonths.has(monthGroup.key);
 
@@ -580,12 +576,12 @@ export function CashFlowCalendar({
                                   }
                                 }}
                                 aria-expanded={isMonthExpanded}
-                                className="w-full min-h-[50px] bg-cal-month-bg hover:bg-cal-month-hover active:bg-cal-month-hover border-l-2 border-l-cal-month-accent pl-6 pr-4 py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60"
+                                className="w-full min-h-[42px] bg-canvas hover:bg-surface-hover/60 active:bg-surface-hover/60 pl-5 pr-4 py-2 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60"
                               >
                                 <span className="flex items-center gap-2 min-w-0 flex-1">
                                   <ChevronDown
                                     aria-hidden="true"
-                                    className={`h-4 w-4 text-ink-muted shrink-0 transition-transform duration-150 ${
+                                    className={`h-3.5 w-3.5 text-ink-muted shrink-0 transition-transform duration-150 ${
                                       isMonthExpanded ? 'rotate-0' : '-rotate-90'
                                     }`}
                                   />
@@ -602,9 +598,9 @@ export function CashFlowCalendar({
                                   </span>
                                 </span>
 
-                                <div className="text-right space-y-0.5 shrink-0">
+                                <div className="text-right flex flex-col gap-0 shrink-0">
                                   {monthGroup.currencies.map((currency) => (
-                                    <p key={currency} className="leading-tight whitespace-nowrap">
+                                    <p key={currency} className="leading-[1.2] whitespace-nowrap">
                                       <CompactAmount
                                         value={monthGroup.totals[currency]}
                                         currency={currency}
@@ -623,7 +619,12 @@ export function CashFlowCalendar({
                               </div>
 
                               {isMonthExpanded && (
-                                <ul className="divide-y divide-cal-date-border border-t border-cal-date-border bg-cal-date-bg">
+                                <div className="relative border-t border-line bg-surface/65">
+                                  <span
+                                    aria-hidden="true"
+                                    className="pointer-events-none absolute left-[26px] top-0 bottom-0 w-0.5 bg-accent-border"
+                                  />
+                                  <ul className="divide-y divide-line">
                                   {monthGroup.dates.map((dateGroup) => {
                                     const isSoon = dateGroup.daysUntil <= 30;
                                     const formattedDate = formatDateAR(dateGroup.fecha);
@@ -641,21 +642,21 @@ export function CashFlowCalendar({
                                             }
                                           }}
                                           aria-label={`Ver detalle de cobros del ${formattedDate}`}
-                                          className="w-full text-left border-l-2 border-l-cal-date-border pl-10 pr-4 py-3 hover:bg-cal-date-hover active:bg-cal-date-hover transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60"
+                                          className="w-full text-left pl-10 pr-4 py-2.5 hover:bg-surface-hover/70 active:bg-surface-hover transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60"
                                         >
                                           <div className="flex items-center justify-between gap-3">
                                             <div className="min-w-0 flex-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-                                              <span className="font-mono tabular-nums text-[13px] font-medium text-ink">
+                                              <span className="font-mono tabular-nums text-xs font-medium text-ink">
                                                 {formattedDate}
                                               </span>
-                                              <span aria-hidden="true" className="text-ink-dim text-xs">
+                                              <span aria-hidden="true" className="text-ink-dim text-[11px]">
                                                 ·
                                               </span>
-                                              <span className="text-xs text-ink-secondary">
+                                              <span className="text-[11px] text-ink-secondary">
                                                 {formatAssetCount(dateGroup.rows.length)}
                                               </span>
                                               {isSoon && (
-                                                <span className="text-xs text-accent-text whitespace-nowrap">
+                                                <span className="text-[11px] text-accent-text whitespace-nowrap">
                                                   <span aria-hidden="true">· </span>
                                                   {formatRelativeDays(dateGroup.daysUntil)}
                                                 </span>
@@ -663,11 +664,11 @@ export function CashFlowCalendar({
                                             </div>
 
                                             <div className="flex items-center gap-1 shrink-0">
-                                              <div className="text-right space-y-0.5">
+                                              <div className="text-right flex flex-col gap-0">
                                                 {dateGroup.currencies.map((currency) => (
                                                   <p
                                                     key={currency}
-                                                    className="leading-tight whitespace-nowrap"
+                                                    className="leading-[1.2] whitespace-nowrap"
                                                   >
                                                     <CompactAmount
                                                       value={dateGroup.byCurrency[currency].total}
@@ -676,17 +677,17 @@ export function CashFlowCalendar({
                                                         dateGroup.estimatedCurrencies?.[currency],
                                                       )}
                                                       align="right"
-                                                      numberClassName={`font-mono tabular-nums text-[13px] font-semibold ${
+                                                      numberClassName={`font-mono tabular-nums text-xs font-semibold ${
                                                         isSoon ? 'text-accent-text' : 'text-ink'
                                                       }`}
-                                                      currencyClassName="ml-1 font-sans text-[11px] font-normal text-ink-muted"
+                                                      currencyClassName="ml-1 font-sans text-[10px] font-normal text-ink-muted"
                                                     />
                                                   </p>
                                                 ))}
                                               </div>
                                               <ChevronRight
                                                 aria-hidden="true"
-                                                className="h-4 w-4 text-ink-dim shrink-0"
+                                                className="h-3.5 w-3.5 text-ink-dim shrink-0"
                                               />
                                             </div>
                                           </div>
@@ -694,7 +695,8 @@ export function CashFlowCalendar({
                                       </li>
                                     );
                                   })}
-                                </ul>
+                                  </ul>
+                                </div>
                               )}
                             </div>
                           );
@@ -779,7 +781,7 @@ export function CashFlowCalendar({
             </div>
 
             {hasAnyFilteredEstimated && !isTotalsExpanded && (
-              <div className="border-t border-line bg-surface-alt/60 px-4 md:px-5 py-2.5">
+              <div className="border-t border-line bg-canvas px-4 md:px-5 py-2.5">
                 <p className="text-[11px] text-ink-muted leading-snug">
                   {ESTIMATED_PAYMENTS_NOTE}
                 </p>
@@ -787,6 +789,7 @@ export function CashFlowCalendar({
             )}
           </>
         )}
+        </div>
       </div>
 
       <DateDetailModal
@@ -834,23 +837,19 @@ function YearTableSection({
   return (
     <>
       {showTopGap && (
-        <tr aria-hidden="true" className="h-1.5 bg-surface">
+        <tr aria-hidden="true" className="h-2 bg-canvas">
           <td colSpan={2} className="p-0" />
         </tr>
       )}
-      <tr
-        className={`bg-cal-year-bg border-b border-b-cal-year-border ${
-          showTopGap ? 'border-t-2 border-t-cal-year-border' : ''
-        }`}
-      >
+      <tr className="bg-surface border-y border-line-strong">
         <td colSpan={2} className="p-0 border-l-4 border-l-cal-year-accent">
           <button
             type="button"
             onClick={onToggle}
             aria-expanded={!isCollapsed}
-            className="w-full min-h-[48px] px-5 py-2.5 flex items-center justify-between gap-4 text-left hover:bg-cal-year-hover transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60"
+            className="w-full min-h-[54px] px-5 py-3.5 flex items-center justify-between gap-4 text-left hover:bg-surface-hover transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60"
           >
-            <span className="flex items-center gap-2 text-[15px] font-bold text-ink tabular-nums">
+            <span className="flex items-center gap-2 text-[17px] font-bold tracking-tight text-ink tabular-nums">
               <ChevronDown
                 aria-hidden="true"
                 className={`h-4 w-4 text-ink-secondary shrink-0 transition-transform duration-150 ${
@@ -859,14 +858,9 @@ function YearTableSection({
               />
               <span>
                 {group.year}
-                <span className="text-xs font-normal text-ink-secondary">
+                <span className="text-xs font-normal tracking-normal text-ink-secondary">
                   <span aria-hidden="true"> · </span>
                   {yearMeta}
-                  {group.hasEstimated && (
-                    <span title={ESTIMATED_PAYMENTS_NOTE}>
-                      <span aria-hidden="true"> · </span>~
-                    </span>
-                  )}
                 </span>
               </span>
             </span>
@@ -918,13 +912,13 @@ function MonthTableRows({
             onToggle();
           }
         }}
-        className="bg-cal-month-bg border-b border-cal-date-border hover:bg-cal-month-hover transition-colors cursor-pointer focus:outline-none focus-visible:bg-cal-month-hover focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60"
+        className="bg-canvas border-b border-line hover:bg-surface-hover/60 transition-colors cursor-pointer focus:outline-none focus-visible:bg-surface-hover/60 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60"
       >
-        <td className="py-3 pl-6 pr-3 align-middle border-l-2 border-l-cal-month-accent">
+        <td className="py-2 pl-6 pr-3 align-middle">
           <span className="flex items-center gap-2 min-w-0">
             <ChevronDown
               aria-hidden="true"
-              className={`h-4 w-4 text-ink-muted shrink-0 transition-transform duration-150 ${
+              className={`h-3.5 w-3.5 text-ink-muted shrink-0 transition-transform duration-150 ${
                 isExpanded ? 'rotate-0' : '-rotate-90'
               }`}
             />
@@ -940,10 +934,10 @@ function MonthTableRows({
           </span>
         </td>
 
-        <td className="py-3 pl-3 pr-5 text-right align-middle whitespace-nowrap">
-          <div className="space-y-0.5">
+        <td className="py-2 pl-3 pr-5 text-right align-middle whitespace-nowrap">
+          <div className="flex flex-col gap-0">
             {monthGroup.currencies.map((currency) => (
-              <p key={currency} className="leading-tight">
+              <p key={currency} className="leading-[1.2]">
                 <CompactAmount
                   value={monthGroup.totals[currency]}
                   currency={currency}
@@ -978,21 +972,25 @@ function MonthTableRows({
                   onSelectDate(dateGroup.fecha);
                 }
               }}
-              className="bg-cal-date-bg border-b border-cal-date-border hover:bg-cal-date-hover transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:bg-cal-date-hover focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60"
+              className="bg-surface/65 border-b border-line hover:bg-surface-hover/70 transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:bg-surface-hover/70 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60"
             >
-              <td className="py-3 pl-10 pr-3 align-middle border-l-2 border-l-cal-date-border">
+              <td className="relative py-2.5 pl-11 pr-3 align-middle">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-[30px] top-0 bottom-0 w-0.5 bg-accent-border"
+                />
                 <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-                  <span className="font-mono tabular-nums text-[13px] font-medium text-ink">
+                  <span className="font-mono tabular-nums text-xs font-medium text-ink">
                     {formattedDate}
                   </span>
-                  <span aria-hidden="true" className="text-ink-dim text-xs">
+                  <span aria-hidden="true" className="text-ink-dim text-[11px]">
                     ·
                   </span>
-                  <span className="text-xs text-ink-secondary">
+                  <span className="text-[11px] text-ink-secondary">
                     {formatAssetCount(dateGroup.rows.length)}
                   </span>
                   {isSoon && (
-                    <span className="text-xs text-accent-text whitespace-nowrap">
+                    <span className="text-[11px] text-accent-text whitespace-nowrap">
                       <span aria-hidden="true">· </span>
                       {formatRelativeDays(dateGroup.daysUntil)}
                     </span>
@@ -1000,25 +998,25 @@ function MonthTableRows({
                 </div>
               </td>
 
-              <td className="py-3 pl-3 pr-5 text-right align-middle whitespace-nowrap">
+              <td className="py-2.5 pl-3 pr-5 text-right align-middle whitespace-nowrap">
                 <div className="inline-flex items-center justify-end gap-1.5">
-                  <div className="space-y-0.5">
+                  <div className="flex flex-col gap-0">
                     {dateGroup.currencies.map((currency) => (
-                      <p key={currency} className="leading-tight">
+                      <p key={currency} className="leading-[1.2]">
                         <CompactAmount
                           value={dateGroup.byCurrency[currency].total}
                           currency={currency}
                           isEstimated={Boolean(dateGroup.estimatedCurrencies?.[currency])}
                           align="right"
-                          numberClassName={`font-mono tabular-nums text-[13px] font-semibold ${
+                          numberClassName={`font-mono tabular-nums text-xs font-semibold ${
                             isSoon ? 'text-accent-text' : 'text-ink'
                           }`}
-                          currencyClassName="ml-1 font-sans text-[11px] font-normal text-ink-muted"
+                          currencyClassName="ml-1 font-sans text-[10px] font-normal text-ink-muted"
                         />
                       </p>
                     ))}
                   </div>
-                  <ChevronRight aria-hidden="true" className="h-4 w-4 text-ink-dim shrink-0" />
+                  <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 text-ink-dim shrink-0" />
                 </div>
               </td>
             </tr>

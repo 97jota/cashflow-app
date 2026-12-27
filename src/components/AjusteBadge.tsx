@@ -19,7 +19,9 @@ export const AJUSTE_BADGE_DESCRIPTIONS: Record<AjusteBadgeCode, string> = {
   DL: 'Dollar Linked: el activo está atado al dólar oficial; los pagos se calculan en dólares y se cobran en pesos al tipo de cambio correspondiente.',
 };
 
-function resolveBadgeCode(ajuste?: BondAjuste | string | null): AjusteBadgeCode | null {
+export function resolveAjusteBadgeCode(
+  ajuste?: BondAjuste | string | null,
+): AjusteBadgeCode | null {
   if (typeof ajuste === 'string' && ajuste.trim().toUpperCase() === 'TAMAR') {
     return 'TAMAR';
   }
@@ -37,7 +39,7 @@ interface AjusteBadgeProps {
 }
 
 export function AjusteBadge({ ajuste }: AjusteBadgeProps) {
-  const code = resolveBadgeCode(ajuste);
+  const code = resolveAjusteBadgeCode(ajuste);
   const [isOpen, setIsOpen] = useState(false);
   const [coords, setCoords] = useState<PopoverCoords | null>(null);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
@@ -172,6 +174,7 @@ export function AjusteBadge({ ajuste }: AjusteBadgeProps) {
             ref={popoverRef}
             id={popoverId}
             role="dialog"
+            data-ajuste-popover="true"
             aria-label={`Descripción de ${code}`}
             onClick={(e) => e.stopPropagation()}
             onPointerDown={(e) => e.stopPropagation()}
