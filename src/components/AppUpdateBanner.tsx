@@ -12,13 +12,17 @@ interface RemoteVersionPayload {
   url: string;
 }
 
-function readStoredAppVersion(): string {
+function readRawStoredAppVersion(): string | null {
   try {
-    const stored = window.localStorage.getItem(APP_VERSION_STORAGE_KEY);
-    if (stored && stored.trim().length > 0) return stored.trim();
+    return window.localStorage.getItem(APP_VERSION_STORAGE_KEY);
   } catch {
-    // Ignore storage read errors.
+    return null;
   }
+}
+
+function readStoredAppVersion(): string {
+  const stored = readRawStoredAppVersion();
+  if (stored && stored.trim().length > 0) return stored.trim();
   return APP_VERSION;
 }
 
@@ -27,6 +31,43 @@ function writeStoredAppVersion(version: string): void {
     window.localStorage.setItem(APP_VERSION_STORAGE_KEY, version);
   } catch {
     // Ignore storage write errors.
+  }
+}
+
+function restoreStoredAppVersion(previousRaw: string | null): void {
+  try {
+    if (previousRaw === null) {
+      window.localStorage.removeItem(APP_VERSION_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(APP_VERSION_STORAGE_KEY, previousRaw);
+    }
+  } catch {
+    // Ignore storage write errors.
+  }
+}
+
+function getErrorDetail(error: unknown): string {
+  if (error instanceof Error && error.message) return error.message;
+  if (error && typeof error === 'object') {
+    const candidate = error as { message?: unknown; errorMessage?: unknown; code?: unknown };
+    const msg =
+      typeof candidate.message === 'string' && candidate.message.trim()
+        ? candidate.message.trim()
+        : typeof candidate.errorMessage === 'string' && candidate.errorMessage.trim()
+          ? candidate.errorMessage.trim()
+          : '';
+    if (msg) {
+      return typeof candidate.code === 'string' && candidate.code.trim()
+        ? `${msg} (${candidate.code.trim()})`
+        : msg;
+    }
+  }
+  const asString = String(error);
+  if (asString && asString !== '[object Object]') return asString;
+  try {
+    return JSON.stringify(error);
+  } catch {
+    return 'Error desconocido';
   }
 }
 
@@ -71,7 +112,10 @@ function parseRemoteVersionPayload(raw: unknown): RemoteVersionPayload | null {
 export function AppUpdateBanner() {
   const [availableUpdate, setAvailableUpdate] = useState<RemoteVersionPayload | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
-  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<{
+    message: string;
+    detail: string;
+  } | null>(null);
 
   useEffect(() => {
     let isNative = false;
@@ -123,18 +167,31 @@ export function AppUpdateBanner() {
     setIsDownloading(true);
     setDownloadError(null);
 
-    const previousVersion = readStoredAppVersion();
+    const previousRawVersion = readRawStoredAppVersion();
+    let didWriteVersion = false;
     try {
       const bundle = await CapacitorUpdater.download({
         url: availableUpdate.url,
         version: availableUpdate.version,
       });
+
+      if (!bundle || typeof bundle.id !== 'string' || !bundle.id.trim()) {
+        throw new Error('La descarga no devolvió un ID de bundle válido.');
+      }
+
+      // Persist target version right before set() because set() reloads the WebView immediately.
       writeStoredAppVersion(availableUpdate.version);
-      await CapacitorUpdater.set(bundle);
-    } catch {
-      writeStoredAppVersion(previousVersion);
+      didWriteVersion = true;
+      await CapacitorUpdater.set({ id: bundle.id });
+    } catch (error) {
+      if (didWriteVersion) {
+        restoreStoredAppVersion(previousRawVersion);
+      }
       setIsDownloading(false);
-      setDownloadError('No se pudo descargar la actualización. Probá nuevamente más tarde.');
+      setDownloadError({
+        message: 'No se pudo descargar la actualización.',
+        detail: getErrorDetail(error),
+      });
     }
   }
 
@@ -177,9 +234,12 @@ export function AppUpdateBanner() {
       </div>
 
       {downloadError && (
-        <p role="alert" className="mt-2.5 text-xs text-warning-strong leading-snug">
-          {downloadError}
-        </p>
+        <div role="alert" className="mt-2.5 space-y-1">
+          <p className="text-xs text-warning-strong leading-snug">{downloadError.message}</p>
+          <p className="text-[11px] font-mono text-ink-muted leading-snug break-words">
+            {downloadError.detail}
+          </p>
+        </div>
       )}
 
       <div className="mt-3.5 flex items-center justify-end gap-2">
