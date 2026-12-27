@@ -318,7 +318,7 @@ export function PortfolioPanel({
                       </div>
 
                       <p className="mt-1.5 text-left leading-tight">
-                        <span className="font-mono tabular-nums text-[15px] sm:text-base font-semibold text-ink">
+                        <span className="font-mono tabular-nums text-[13px] font-normal text-ink">
                           {formatNominales(pos.nominales)}
                         </span>{' '}
                         <span className="text-xs font-sans font-normal text-ink-muted">

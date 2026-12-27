@@ -41,10 +41,36 @@ jobs:
       - name: Agregar dist.zip y version.json con checksum para OTA
         run: |
           mv dist-ota.zip dist/dist.zip
+          VERSION_URL="https://97jota.github.io/cashflow-app/version.json"
+          PUBLISHED_JSON=$(curl -sf --max-time 10 "${VERSION_URL}?t=$(date +%s)" || true)
+          VERSION=$(PUBLISHED_JSON="$PUBLISHED_JSON" node -e "
+            const base = String(require('./package.json').version || '').trim().replace(/^v/i, '');
+            const baseMatch = /^(\d+)\.(\d+)\.(\d+)$/.exec(base);
+            if (!baseMatch) {
+              console.error('Versión base inválida en package.json:', base);
+              process.exit(1);
+            }
+            const [, bMaj, bMin, bPatchRaw] = baseMatch;
+            const bPatch = Number(bPatchRaw);
+            let next = base;
+            try {
+              const raw = process.env.PUBLISHED_JSON || '';
+              const pub = raw ? String(JSON.parse(raw).version || '').trim().replace(/^v/i, '') : '';
+              const pubMatch = /^(\d+)\.(\d+)\.(\d+)$/.exec(pub);
+              if (pubMatch && pubMatch[1] === bMaj && pubMatch[2] === bMin) {
+                const nextPatch = Math.max(Number(pubMatch[3]) + 1, bPatch);
+                next = bMaj + '.' + bMin + '.' + nextPatch;
+              }
+            } catch {
+              next = base;
+            }
+            console.log(next);
+          ")
+          echo "Versión OTA calculada: $VERSION (base en package.json: $(node -p "require('./package.json').version"))"
           CHECKSUM=$(sha256sum dist/dist.zip | awk '{print $1}')
           cat <<EOF > dist/version.json
           {
-            "version": "1.0.${{ github.run_number }}",
+            "version": "$VERSION",
             "url": "https://97jota.github.io/cashflow-app/dist.zip",
             "checksum": "$CHECKSUM"
           }

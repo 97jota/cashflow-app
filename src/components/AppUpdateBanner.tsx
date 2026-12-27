@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
 import { CapacitorUpdater } from '@capgo/capacitor-updater';
 import { CheckCircle2, Download, Loader2, X } from 'lucide-react';
+import packageJson from '../../package.json';
 
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = packageJson.version;
 export const APP_VERSION_STORAGE_KEY = 'mff_installed_app_version_v1';
 export const APP_UPDATED_VERSION_STORAGE_KEY = 'app_updated_version';
 export const OTA_VERSION_URL = 'https://97jota.github.io/cashflow-app/version.json';
