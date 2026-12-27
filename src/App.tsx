@@ -8,6 +8,7 @@ import {
   Wallet,
   WifiOff,
 } from 'lucide-react';
+import { AppUpdateBanner } from './components/AppUpdateBanner';
 import type { CalendarCurrencyFilter } from './components/CalendarFiltersModal';
 import { CashFlowCalendar } from './components/CashFlowCalendar';
 import { CashFlowProjectionCard } from './components/CashFlowProjectionCard';
@@ -425,6 +426,8 @@ export default function App() {
         wholesaleFx={wholesaleFx}
         onClose={() => setIsNextPaymentModalOpen(false)}
       />
+
+      <AppUpdateBanner />
 
       {/* Fixed Bottom Navigation Bar */}
       <nav

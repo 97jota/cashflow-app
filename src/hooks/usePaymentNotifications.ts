@@ -5,9 +5,20 @@ import {
   getTodayLocal,
   parseIsoDateLocal,
 } from '../utils/cashflow';
+import {
+  cancelScheduledPaymentAlerts,
+  checkNotificationPermission,
+  getSyncWebPermission,
+  isNativePlatform,
+  isNotificationsSupported as checkNotificationsSupported,
+  requestNotificationPermission,
+  scheduleNativePaymentAlerts,
+  sendImmediateNotification,
+  type UnifiedNotificationPermission,
+} from '../utils/notifications';
 
 export type NotificationDaysOption = 0 | 7 | 15 | 30;
-export type NotificationPermissionState = NotificationPermission | 'unsupported';
+export type NotificationPermissionState = UnifiedNotificationPermission;
 
 export const NOTIFICATION_DAYS_STORAGE_KEY = 'mff_notifications_days_v1';
 export const NOTIFICATION_LAST_SENT_STORAGE_KEY = 'mff_notifications_last_sent_v1';
@@ -16,12 +27,7 @@ const NOTIFICATION_TITLE = 'Próximo cobro - Mi Flujo de Fondos';
 const VALID_OPTIONS: NotificationDaysOption[] = [0, 7, 15, 30];
 
 export function isNotificationsSupported(): boolean {
-  return typeof window !== 'undefined' && 'Notification' in window;
-}
-
-function getPermissionState(): NotificationPermissionState {
-  if (!isNotificationsSupported()) return 'unsupported';
-  return Notification.permission;
+  return checkNotificationsSupported();
 }
 
 function getTodayIsoLocal(): string {
@@ -102,45 +108,10 @@ export async function sendSystemNotification(
   title: string,
   options: NotificationOptions,
 ): Promise<
-  | { ok: true; method: 'serviceWorker' | 'notification' }
+  | { ok: true; method: 'capacitor' | 'serviceWorker' | 'notification' }
   | { ok: false; error: string }
 > {
-  if (!isNotificationsSupported()) {
-    return { ok: false, error: 'Este navegador no soporta notificaciones.' };
-  }
-
-  if (Notification.permission !== 'granted') {
-    return {
-      ok: false,
-      error: `Permiso de notificaciones no concedido (estado: ${Notification.permission}).`,
-    };
-  }
-
-  if ('serviceWorker' in navigator) {
-    try {
-      const baseUrl = import.meta.env.BASE_URL;
-      let reg = await navigator.serviceWorker.getRegistration(baseUrl);
-      if (!reg) {
-        reg = await navigator.serviceWorker.register(`${baseUrl}sw.js`, {
-          scope: baseUrl,
-        });
-      }
-      const readyReg = await navigator.serviceWorker.ready;
-      await readyReg.showNotification(title, options);
-      return { ok: true, method: 'serviceWorker' };
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      return { ok: false, error: message };
-    }
-  }
-
-  try {
-    new Notification(title, options);
-    return { ok: true, method: 'notification' };
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    return { ok: false, error: message };
-  }
+  return sendImmediateNotification(title, options);
 }
 
 function buildNotificationOptions(body: string): NotificationOptions {
@@ -156,12 +127,23 @@ export function usePaymentNotifications(nextPaymentDate: string | null) {
     readStoredNotificationDays(),
   );
   const [permission, setPermission] = useState<NotificationPermissionState>(() =>
-    getPermissionState(),
+    getSyncWebPermission(),
   );
   const [feedback, setFeedback] = useState<{
     kind: 'info' | 'warning';
     message: string;
   } | null>(null);
+
+  // Sync permission state asynchronously so Capacitor native permission is reflected accurately.
+  useEffect(() => {
+    let active = true;
+    void checkNotificationPermission().then((current) => {
+      if (active) setPermission(current);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const selectDaysBefore = useCallback(async (nextDays: NotificationDaysOption) => {
     setDaysBeforeState(nextDays);
@@ -169,7 +151,8 @@ export function usePaymentNotifications(nextPaymentDate: string | null) {
     setFeedback(null);
 
     if (nextDays === 0) {
-      setPermission(getPermissionState());
+      await cancelScheduledPaymentAlerts();
+      setPermission(await checkNotificationPermission());
       return;
     }
 
@@ -178,23 +161,29 @@ export function usePaymentNotifications(nextPaymentDate: string | null) {
       return;
     }
 
-    let currentPermission: NotificationPermission = Notification.permission;
-    if (currentPermission === 'default') {
-      try {
-        currentPermission = await Notification.requestPermission();
-      } catch {
-        currentPermission = Notification.permission;
-      }
-    }
-
+    const currentPermission = await requestNotificationPermission();
     setPermission(currentPermission);
   }, []);
 
   const checkAndTriggerNotification = useCallback(async () => {
-    const currentPermission = getPermissionState();
+    const currentPermission = await checkNotificationPermission();
     setPermission(currentPermission);
 
-    if (daysBefore === 0 || currentPermission !== 'granted') return;
+    if (daysBefore === 0 || currentPermission !== 'granted') {
+      if (isNativePlatform()) {
+        await cancelScheduledPaymentAlerts();
+      }
+      return;
+    }
+
+    if (isNativePlatform()) {
+      await scheduleNativePaymentAlerts({
+        nextPaymentDate,
+        daysBefore,
+        title: NOTIFICATION_TITLE,
+        formatDateAR,
+      });
+    }
 
     const daysUntil = computeDaysUntilPayment(nextPaymentDate);
     if (!nextPaymentDate || daysUntil === null || daysUntil < 0 || daysUntil > daysBefore) {
@@ -243,18 +232,16 @@ export function usePaymentNotifications(nextPaymentDate: string | null) {
       return;
     }
 
-    let currentPermission: NotificationPermission = Notification.permission;
-    if (currentPermission === 'default') {
-      try {
-        currentPermission = await Notification.requestPermission();
-      } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        setFeedback({
-          kind: 'warning',
-          message: `Error al pedir permiso: ${message}`,
-        });
-        return;
-      }
+    let currentPermission: NotificationPermissionState;
+    try {
+      currentPermission = await requestNotificationPermission();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      setFeedback({
+        kind: 'warning',
+        message: `Error al pedir permiso: ${message}`,
+      });
+      return;
     }
 
     setPermission(currentPermission);

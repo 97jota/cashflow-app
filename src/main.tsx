@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import { applyThemeToDocument, readStoredTheme } from './hooks/useTheme';
@@ -7,7 +8,7 @@ applyThemeToDocument(readStoredTheme());
 
 createRoot(document.getElementById('root')!).render(<App />);
 
-if ('serviceWorker' in navigator) {
+if (!Capacitor.isNativePlatform() && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     const baseUrl = import.meta.env.BASE_URL;
     navigator.serviceWorker.register(`${baseUrl}sw.js`, { scope: baseUrl }).catch(() => {
