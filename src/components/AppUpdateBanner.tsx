@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
 import { CapacitorUpdater } from '@capgo/capacitor-updater';
 import { Download, Loader2, X } from 'lucide-react';
 
@@ -10,6 +10,7 @@ export const OTA_VERSION_URL = 'https://97jota.github.io/cashflow-app/version.js
 interface RemoteVersionPayload {
   version: string;
   url: string;
+  checksum?: string;
 }
 
 function readRawStoredAppVersion(): string | null {
@@ -99,14 +100,15 @@ function isRemoteVersionNewer(remote: string, local: string): boolean {
 
 function parseRemoteVersionPayload(raw: unknown): RemoteVersionPayload | null {
   if (!raw || typeof raw !== 'object') return null;
-  const candidate = raw as { version?: unknown; url?: unknown };
+  const candidate = raw as { version?: unknown; url?: unknown; checksum?: unknown };
   const version = typeof candidate.version === 'string' ? candidate.version.trim() : '';
   const url = typeof candidate.url === 'string' ? candidate.url.trim() : '';
+  const checksum = typeof candidate.checksum === 'string' ? candidate.checksum.trim() : '';
 
   if (!version || !url) return null;
   if (!/^https?:\/\//i.test(url)) return null;
 
-  return { version, url };
+  return checksum ? { version, url, checksum } : { version, url };
 }
 
 export function AppUpdateBanner() {
@@ -169,10 +171,38 @@ export function AppUpdateBanner() {
 
     const previousRawVersion = readRawStoredAppVersion();
     let didWriteVersion = false;
+    let headStatusText = 'HEAD: sin ejecutar';
+    let downloadFailedEventText = '';
+    let failedListener: PluginListenerHandle | null = null;
+
     try {
+      try {
+        const headResponse = await fetch(availableUpdate.url, {
+          method: 'HEAD',
+          cache: 'no-store',
+        });
+        headStatusText = `HEAD: HTTP ${headResponse.status}${headResponse.statusText ? ` ${headResponse.statusText}` : ''}`;
+      } catch (headError) {
+        headStatusText = `HEAD error: ${getErrorDetail(headError)}`;
+      }
+
+      try {
+        failedListener = await CapacitorUpdater.addListener('updaterEvent', (event) => {
+          if (event.type !== 'downloadFailed') return;
+          try {
+            downloadFailedEventText = `downloadFailed: ${JSON.stringify(event.data)}`;
+          } catch {
+            downloadFailedEventText = `downloadFailed: ${String(event.data)}`;
+          }
+        });
+      } catch {
+        // Ignore listener registration errors so download can still run.
+      }
+
       const bundle = await CapacitorUpdater.download({
         url: availableUpdate.url,
         version: availableUpdate.version,
+        ...(availableUpdate.checksum ? { checksum: availableUpdate.checksum } : {}),
       });
 
       if (!bundle || typeof bundle.id !== 'string' || !bundle.id.trim()) {
@@ -187,11 +217,21 @@ export function AppUpdateBanner() {
       if (didWriteVersion) {
         restoreStoredAppVersion(previousRawVersion);
       }
+      const details = [getErrorDetail(error), headStatusText];
+      if (downloadFailedEventText) {
+        details.push(downloadFailedEventText);
+      }
       setIsDownloading(false);
       setDownloadError({
         message: 'No se pudo descargar la actualización.',
-        detail: getErrorDetail(error),
+        detail: details.join(' | '),
       });
+    } finally {
+      if (failedListener) {
+        void failedListener.remove().catch(() => {
+          // Ignore listener cleanup errors.
+        });
+      }
     }
   }
 
