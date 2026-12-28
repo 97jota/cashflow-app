@@ -3,9 +3,70 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 
 export type UnifiedNotificationPermission = 'granted' | 'denied' | 'default' | 'unsupported';
 
-const PAYMENT_ALERT_NOTIFICATION_ID = 1001;
-const PAYMENT_DAY_NOTIFICATION_ID = 1002;
+const LEGACY_PAYMENT_ALERT_NOTIFICATION_ID = 1001;
+const LEGACY_PAYMENT_DAY_NOTIFICATION_ID = 1002;
 const TEST_NOTIFICATION_ID = 1099;
+const PAYMENT_CHANNEL_ID = 'cashflow-payment-alerts';
+const NOTIFICATION_SMALL_ICON = 'ic_stat_cashflow';
+const NOTIFICATION_ICON_COLOR = '#10b981';
+const MAX_SCHEDULED_PAYMENT_DATES = 30;
+const PAYMENT_ALERT_ID_MIN = 200001011;
+const PAYMENT_ALERT_ID_MAX = 2147483642;
+
+type PaymentAlertKind = 'advance' | 'day';
+
+let channelCreated = false;
+let nativeScheduleQueue: Promise<void> = Promise.resolve();
+
+function runInNativeScheduleQueue<T>(task: () => Promise<T>): Promise<T> {
+  const result = nativeScheduleQueue.then(task, task);
+  nativeScheduleQueue = result.then(
+    () => undefined,
+    () => undefined,
+  );
+  return result;
+}
+
+function buildPaymentNotificationId(isoDate: string, kind: PaymentAlertKind): number | null {
+  const compact = isoDate.replace(/-/g, '');
+  if (!/^\d{8}$/.test(compact)) return null;
+  const numeric = Number(compact) * 10 + (kind === 'advance' ? 1 : 2);
+  if (!Number.isInteger(numeric) || numeric < PAYMENT_ALERT_ID_MIN || numeric > PAYMENT_ALERT_ID_MAX) {
+    return null;
+  }
+  return numeric;
+}
+
+function isPaymentAlertNotificationId(id: number): boolean {
+  if (
+    id === LEGACY_PAYMENT_ALERT_NOTIFICATION_ID ||
+    id === LEGACY_PAYMENT_DAY_NOTIFICATION_ID
+  ) {
+    return true;
+  }
+  return id >= PAYMENT_ALERT_ID_MIN && id <= PAYMENT_ALERT_ID_MAX;
+}
+
+async function ensurePaymentNotificationChannel(): Promise<void> {
+  if (!isNativePlatform() || channelCreated) return;
+  try {
+    if (Capacitor.getPlatform() !== 'android') {
+      channelCreated = true;
+      return;
+    }
+    await LocalNotifications.createChannel({
+      id: PAYMENT_CHANNEL_ID,
+      name: 'Próximos cobros',
+      description: 'Recordatorios programados de pagos de bonos y ONs',
+      importance: 4,
+      visibility: 1,
+      vibration: true,
+    });
+    channelCreated = true;
+  } catch {
+    // Ignore channel creation errors on unsupported platforms/versions.
+  }
+}
 
 export function isNativePlatform(): boolean {
   try {
@@ -70,6 +131,28 @@ export async function requestNotificationPermission(): Promise<UnifiedNotificati
   return current;
 }
 
+export async function checkExactAlarmPermission(): Promise<UnifiedNotificationPermission> {
+  if (!isNativePlatform()) return 'unsupported';
+  try {
+    if (Capacitor.getPlatform() !== 'android') return 'granted';
+    const status = await LocalNotifications.checkExactNotificationSetting();
+    return mapCapacitorPermission(status.exact_alarm);
+  } catch {
+    return 'unsupported';
+  }
+}
+
+export async function requestExactAlarmPermission(): Promise<UnifiedNotificationPermission> {
+  if (!isNativePlatform()) return 'unsupported';
+  try {
+    if (Capacitor.getPlatform() !== 'android') return 'granted';
+    const status = await LocalNotifications.changeExactNotificationSetting();
+    return mapCapacitorPermission(status.exact_alarm);
+  } catch {
+    return 'unsupported';
+  }
+}
+
 export async function sendImmediateNotification(
   title: string,
   options: NotificationOptions,
@@ -87,12 +170,18 @@ export async function sendImmediateNotification(
         };
       }
 
+      await ensurePaymentNotificationChannel();
       await LocalNotifications.schedule({
         notifications: [
           {
             id: TEST_NOTIFICATION_ID,
             title,
             body: options.body ?? '',
+            channelId: PAYMENT_CHANNEL_ID,
+            smallIcon: NOTIFICATION_SMALL_ICON,
+            iconColor: NOTIFICATION_ICON_COLOR,
+            autoCancel: true,
+            isExactNotification: false,
             schedule: {
               at: new Date(Date.now() + 1000),
               allowWhileIdle: true,
@@ -145,103 +234,159 @@ export async function sendImmediateNotification(
   }
 }
 
-export async function cancelScheduledPaymentAlerts(): Promise<void> {
-  if (!isNativePlatform()) return;
+async function cancelPendingPaymentAlertsInternal(): Promise<void> {
+  const idsToCancel = new Set<number>([
+    LEGACY_PAYMENT_ALERT_NOTIFICATION_ID,
+    LEGACY_PAYMENT_DAY_NOTIFICATION_ID,
+  ]);
+
+  try {
+    const pending = await LocalNotifications.getPending();
+    for (const item of pending.notifications) {
+      if (isPaymentAlertNotificationId(item.id)) {
+        idsToCancel.add(item.id);
+      }
+    }
+  } catch {
+    // Fall back to cancelling legacy IDs if getPending fails.
+  }
+
+  if (idsToCancel.size === 0) return;
+
   try {
     await LocalNotifications.cancel({
-      notifications: [
-        { id: PAYMENT_ALERT_NOTIFICATION_ID },
-        { id: PAYMENT_DAY_NOTIFICATION_ID },
-      ],
+      notifications: Array.from(idsToCancel).map((id) => ({ id })),
     });
   } catch {
     // Ignore if notifications were not previously scheduled.
   }
 }
 
+export async function cancelScheduledPaymentAlerts(): Promise<void> {
+  if (!isNativePlatform()) return;
+  await runInNativeScheduleQueue(cancelPendingPaymentAlertsInternal);
+}
+
 export async function scheduleNativePaymentAlerts(params: {
-  nextPaymentDate: string | null;
+  paymentDates: string[];
   daysBefore: number;
   title: string;
   formatDateAR: (iso: string) => string;
-}): Promise<{ ok: true; scheduledCount: number } | { ok: false; error: string }> {
+}): Promise<
+  | { ok: true; scheduledCount: number; exactAlarm: UnifiedNotificationPermission }
+  | { ok: false; error: string }
+> {
   if (!isNativePlatform()) {
-    return { ok: true, scheduledCount: 0 };
+    return { ok: true, scheduledCount: 0, exactAlarm: 'unsupported' };
   }
 
-  await cancelScheduledPaymentAlerts();
+  return runInNativeScheduleQueue(async () => {
+    const { paymentDates, daysBefore, title, formatDateAR } = params;
 
-  const { nextPaymentDate, daysBefore, title, formatDateAR } = params;
-  if (!nextPaymentDate || daysBefore <= 0) {
-    return { ok: true, scheduledCount: 0 };
-  }
+    await cancelPendingPaymentAlertsInternal();
 
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(nextPaymentDate.trim());
-  if (!match) {
-    return { ok: true, scheduledCount: 0 };
-  }
-
-  const year = Number(match[1]);
-  const month = Number(match[2]) - 1;
-  const day = Number(match[3]);
-  const nowMs = Date.now();
-  const formattedDate = formatDateAR(nextPaymentDate);
-
-  const notificationsToSchedule: Array<{
-    id: number;
-    title: string;
-    body: string;
-    schedule: { at: Date; allowWhileIdle: true };
-  }> = [];
-
-  const advanceDate = new Date(year, month, day - daysBefore, 9, 0, 0, 0);
-  if (advanceDate.getTime() > nowMs) {
-    notificationsToSchedule.push({
-      id: PAYMENT_ALERT_NOTIFICATION_ID,
-      title,
-      body:
-        daysBefore === 1
-          ? `Falta 1 día para tu próximo cobro (${formattedDate}).`
-          : `Faltan ${daysBefore} días para tu próximo cobro (${formattedDate}).`,
-      schedule: {
-        at: advanceDate,
-        allowWhileIdle: true,
-      },
-    });
-  }
-
-  const paymentDayDate = new Date(year, month, day, 9, 0, 0, 0);
-  if (paymentDayDate.getTime() > nowMs) {
-    notificationsToSchedule.push({
-      id: PAYMENT_DAY_NOTIFICATION_ID,
-      title,
-      body: `¡Hoy tenés un cobro! (${formattedDate})`,
-      schedule: {
-        at: paymentDayDate,
-        allowWhileIdle: true,
-      },
-    });
-  }
-
-  if (notificationsToSchedule.length === 0) {
-    return { ok: true, scheduledCount: 0 };
-  }
-
-  try {
-    const status = await LocalNotifications.checkPermissions();
-    if (status.display !== 'granted') {
-      return {
-        ok: false,
-        error: `Permiso de notificaciones no concedido (estado: ${status.display}).`,
-      };
+    if (daysBefore <= 0 || paymentDates.length === 0) {
+      return { ok: true, scheduledCount: 0, exactAlarm: await checkExactAlarmPermission() };
     }
 
-    await LocalNotifications.schedule({
-      notifications: notificationsToSchedule,
-    });
-    return { ok: true, scheduledCount: notificationsToSchedule.length };
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    return { ok: false, error: message };
-  }
+    const nowMs = Date.now();
+    const uniqueDates = Array.from(
+      new Set(
+        paymentDates
+          .map((d) => d.trim())
+          .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)),
+      ),
+    )
+      .sort((a, b) => a.localeCompare(b))
+      .slice(0, MAX_SCHEDULED_PAYMENT_DATES);
+
+    const notificationsToSchedule: Array<{
+      id: number;
+      title: string;
+      body: string;
+      channelId: string;
+      smallIcon: string;
+      iconColor: string;
+      autoCancel: boolean;
+      isExactNotification: boolean;
+      schedule: { at: Date; allowWhileIdle: true };
+    }> = [];
+
+    const exactAlarm = await checkExactAlarmPermission();
+    const useExactAlarm = exactAlarm === 'granted';
+
+    for (const isoDate of uniqueDates) {
+      const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
+      if (!match) continue;
+
+      const year = Number(match[1]);
+      const month = Number(match[2]) - 1;
+      const day = Number(match[3]);
+      const formattedDate = formatDateAR(isoDate);
+
+      const advanceDate = new Date(year, month, day - daysBefore, 9, 0, 0, 0);
+      const advanceId = buildPaymentNotificationId(isoDate, 'advance');
+      if (advanceId !== null && advanceDate.getTime() > nowMs) {
+        notificationsToSchedule.push({
+          id: advanceId,
+          title,
+          body:
+            daysBefore === 1
+              ? `Falta 1 día para tu próximo cobro (${formattedDate}).`
+              : `Faltan ${daysBefore} días para tu próximo cobro (${formattedDate}).`,
+          channelId: PAYMENT_CHANNEL_ID,
+          smallIcon: NOTIFICATION_SMALL_ICON,
+          iconColor: NOTIFICATION_ICON_COLOR,
+          autoCancel: true,
+          isExactNotification: useExactAlarm,
+          schedule: {
+            at: advanceDate,
+            allowWhileIdle: true,
+          },
+        });
+      }
+
+      const paymentDayDate = new Date(year, month, day, 9, 0, 0, 0);
+      const paymentDayId = buildPaymentNotificationId(isoDate, 'day');
+      if (paymentDayId !== null && paymentDayDate.getTime() > nowMs) {
+        notificationsToSchedule.push({
+          id: paymentDayId,
+          title,
+          body: `¡Hoy tenés un cobro! (${formattedDate})`,
+          channelId: PAYMENT_CHANNEL_ID,
+          smallIcon: NOTIFICATION_SMALL_ICON,
+          iconColor: NOTIFICATION_ICON_COLOR,
+          autoCancel: true,
+          isExactNotification: useExactAlarm,
+          schedule: {
+            at: paymentDayDate,
+            allowWhileIdle: true,
+          },
+        });
+      }
+    }
+
+    if (notificationsToSchedule.length === 0) {
+      return { ok: true, scheduledCount: 0, exactAlarm };
+    }
+
+    try {
+      const status = await LocalNotifications.checkPermissions();
+      if (status.display !== 'granted') {
+        return {
+          ok: false,
+          error: `Permiso de notificaciones no concedido (estado: ${status.display}).`,
+        };
+      }
+
+      await ensurePaymentNotificationChannel();
+      await LocalNotifications.schedule({
+        notifications: notificationsToSchedule,
+      });
+      return { ok: true, scheduledCount: notificationsToSchedule.length, exactAlarm };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      return { ok: false, error: message };
+    }
+  });
 }

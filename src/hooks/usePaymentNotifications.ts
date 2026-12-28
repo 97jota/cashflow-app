@@ -7,10 +7,12 @@ import {
 } from '../utils/cashflow';
 import {
   cancelScheduledPaymentAlerts,
+  checkExactAlarmPermission,
   checkNotificationPermission,
   getSyncWebPermission,
   isNativePlatform,
   isNotificationsSupported as checkNotificationsSupported,
+  requestExactAlarmPermission,
   requestNotificationPermission,
   scheduleNativePaymentAlerts,
   sendImmediateNotification,
@@ -117,13 +119,15 @@ function buildNotificationOptions(body: string): NotificationOptions {
   };
 }
 
-export function usePaymentNotifications(nextPaymentDate: string | null) {
+export function usePaymentNotifications(paymentDates: string[]) {
   const [daysBefore, setDaysBeforeState] = useState<NotificationDaysOption>(() =>
     readStoredNotificationDays(),
   );
   const [permission, setPermission] = useState<NotificationPermissionState>(() =>
     getSyncWebPermission(),
   );
+
+  const paymentDatesKey = paymentDates.join('|');
 
   // Sync permission state asynchronously so Capacitor native permission is reflected accurately.
   useEffect(() => {
@@ -136,24 +140,40 @@ export function usePaymentNotifications(nextPaymentDate: string | null) {
     };
   }, []);
 
-  const selectDaysBefore = useCallback(async (nextDays: NotificationDaysOption) => {
-    setDaysBeforeState(nextDays);
-    writeStoredNotificationDays(nextDays);
+  const selectDaysBefore = useCallback(
+    async (nextDays: NotificationDaysOption) => {
+      setDaysBeforeState(nextDays);
+      writeStoredNotificationDays(nextDays);
 
-    if (nextDays === 0) {
-      await cancelScheduledPaymentAlerts();
-      setPermission(await checkNotificationPermission());
-      return;
-    }
+      if (nextDays === 0) {
+        await cancelScheduledPaymentAlerts();
+        setPermission(await checkNotificationPermission());
+        return;
+      }
 
-    if (!isNotificationsSupported()) {
-      setPermission('unsupported');
-      return;
-    }
+      if (!isNotificationsSupported()) {
+        setPermission('unsupported');
+        return;
+      }
 
-    const currentPermission = await requestNotificationPermission();
-    setPermission(currentPermission);
-  }, []);
+      const currentPermission = await requestNotificationPermission();
+      setPermission(currentPermission);
+
+      if (isNativePlatform() && currentPermission === 'granted') {
+        const exactPermission = await checkExactAlarmPermission();
+        if (exactPermission !== 'granted' && exactPermission !== 'unsupported') {
+          await requestExactAlarmPermission();
+        }
+        await scheduleNativePaymentAlerts({
+          paymentDates: paymentDatesKey ? paymentDatesKey.split('|') : [],
+          daysBefore: nextDays,
+          title: NOTIFICATION_TITLE,
+          formatDateAR,
+        });
+      }
+    },
+    [paymentDatesKey],
+  );
 
   const checkAndTriggerNotification = useCallback(async () => {
     const currentPermission = await checkNotificationPermission();
@@ -166,15 +186,19 @@ export function usePaymentNotifications(nextPaymentDate: string | null) {
       return;
     }
 
+    const dates = paymentDatesKey ? paymentDatesKey.split('|') : [];
+
     if (isNativePlatform()) {
       await scheduleNativePaymentAlerts({
-        nextPaymentDate,
+        paymentDates: dates,
         daysBefore,
         title: NOTIFICATION_TITLE,
         formatDateAR,
       });
+      return;
     }
 
+    const nextPaymentDate = dates[0] ?? null;
     const daysUntil = computeDaysUntilPayment(nextPaymentDate);
     if (!nextPaymentDate || daysUntil === null || daysUntil < 0 || daysUntil > daysBefore) {
       return;
@@ -193,7 +217,7 @@ export function usePaymentNotifications(nextPaymentDate: string | null) {
     if (result.ok) {
       writeLastSentDate(todayIso);
     }
-  }, [daysBefore, nextPaymentDate]);
+  }, [daysBefore, paymentDatesKey]);
 
   useEffect(() => {
     void checkAndTriggerNotification();

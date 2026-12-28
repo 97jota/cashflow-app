@@ -8,6 +8,10 @@ const config: CapacitorConfig = {
     CapacitorUpdater: {
       autoUpdate: false,
     },
+    LocalNotifications: {
+      smallIcon: 'ic_stat_cashflow',
+      iconColor: '#10b981',
+    },
   },
 };
 

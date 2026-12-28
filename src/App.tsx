@@ -206,11 +206,18 @@ export default function App() {
     [positions, catalog, wholesaleFx],
   );
   const summary = useMemo(() => computeSummary(cashFlows), [cashFlows]);
+  const upcomingPaymentDates = useMemo(() => {
+    const unique = new Set<string>();
+    for (const row of cashFlows) {
+      unique.add(row.fecha);
+    }
+    return Array.from(unique).sort((a, b) => a.localeCompare(b));
+  }, [cashFlows]);
   const {
     daysBefore: notificationDays,
     permission: notificationPermission,
     selectDaysBefore: handleChangeNotificationDays,
-  } = usePaymentNotifications(summary.nextPaymentDate);
+  } = usePaymentNotifications(upcomingPaymentDates);
 
   const nextPaymentDateGroup = useMemo<DateGroup | null>(() => {
     if (cashFlows.length === 0) return null;
