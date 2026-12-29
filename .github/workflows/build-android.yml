@@ -81,6 +81,8 @@ jobs:
           EOF
 
           python3 - << 'EOF'
+          import re
+
           path = "android/app/src/main/AndroidManifest.xml"
           with open(path, "r", encoding="utf-8") as f:
               content = f.read()
@@ -98,9 +100,17 @@ jobs:
 
           if faltantes:
               bloque = "\n".join(faltantes) + "\n\n    <application"
-              content = content.replace("    <application", bloque, 1)
+              new_content, count = re.subn(r'[ \t]*<application', bloque, content, count=1)
+              if count == 0:
+                  raise SystemExit("ERROR: No se encontró <application en AndroidManifest.xml")
+              content = new_content
               with open(path, "w", encoding="utf-8") as f:
                   f.write(content)
+
+          print("=== PERMISOS EN ANDROIDMANIFEST ===")
+          for line in content.splitlines():
+              if "uses-permission" in line:
+                  print(line)
           EOF
 
       - name: Compilar APK de Android
