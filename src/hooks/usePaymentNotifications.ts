@@ -19,14 +19,14 @@ import {
   type UnifiedNotificationPermission,
 } from '../utils/notifications';
 
-export type NotificationDaysOption = 0 | 7 | 15 | 30;
+export type NotificationDaysOption = 0 | 1 | 7 | 15 | 30;
 export type NotificationPermissionState = UnifiedNotificationPermission;
 
 export const NOTIFICATION_DAYS_STORAGE_KEY = 'mff_notifications_days_v1';
 export const NOTIFICATION_LAST_SENT_STORAGE_KEY = 'mff_notifications_last_sent_v1';
 
 const NOTIFICATION_TITLE = 'Próximo cobro - Mi Flujo de Fondos';
-const VALID_OPTIONS: NotificationDaysOption[] = [0, 7, 15, 30];
+const VALID_OPTIONS: NotificationDaysOption[] = [0, 1, 7, 15, 30];
 
 export function isNotificationsSupported(): boolean {
   return checkNotificationsSupported();
@@ -126,6 +126,7 @@ export function usePaymentNotifications(paymentDates: string[]) {
   const [permission, setPermission] = useState<NotificationPermissionState>(() =>
     getSyncWebPermission(),
   );
+  const [scheduleRevision, setScheduleRevision] = useState<number>(0);
 
   const paymentDatesKey = paymentDates.join('|');
 
@@ -147,6 +148,7 @@ export function usePaymentNotifications(paymentDates: string[]) {
 
       if (nextDays === 0) {
         await cancelScheduledPaymentAlerts();
+        setScheduleRevision((prev) => prev + 1);
         setPermission(await checkNotificationPermission());
         return;
       }
@@ -170,6 +172,7 @@ export function usePaymentNotifications(paymentDates: string[]) {
           title: NOTIFICATION_TITLE,
           formatDateAR,
         });
+        setScheduleRevision((prev) => prev + 1);
       }
     },
     [paymentDatesKey],
@@ -182,6 +185,7 @@ export function usePaymentNotifications(paymentDates: string[]) {
     if (daysBefore === 0 || currentPermission !== 'granted') {
       if (isNativePlatform()) {
         await cancelScheduledPaymentAlerts();
+        setScheduleRevision((prev) => prev + 1);
       }
       return;
     }
@@ -195,6 +199,7 @@ export function usePaymentNotifications(paymentDates: string[]) {
         title: NOTIFICATION_TITLE,
         formatDateAR,
       });
+      setScheduleRevision((prev) => prev + 1);
       return;
     }
 
@@ -237,6 +242,7 @@ export function usePaymentNotifications(paymentDates: string[]) {
   return {
     daysBefore,
     permission,
+    scheduleRevision,
     selectDaysBefore,
   };
 }

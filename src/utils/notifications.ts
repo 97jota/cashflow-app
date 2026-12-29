@@ -390,3 +390,126 @@ export async function scheduleNativePaymentAlerts(params: {
     }
   });
 }
+
+export interface NotificationDiagnostics {
+  isNative: boolean;
+  pendingCount: number;
+  nextScheduledAt: string | null;
+  exactAlarm: UnifiedNotificationPermission;
+}
+
+function parseScheduleTimestamp(raw: unknown): number | null {
+  if (raw instanceof Date) {
+    const ms = raw.getTime();
+    return Number.isNaN(ms) ? null : ms;
+  }
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    return raw;
+  }
+  if (typeof raw === 'string' && raw.trim().length > 0) {
+    const ms = Date.parse(raw);
+    return Number.isNaN(ms) ? null : ms;
+  }
+  return null;
+}
+
+export async function getNotificationDiagnostics(): Promise<NotificationDiagnostics> {
+  if (!isNativePlatform()) {
+    return {
+      isNative: false,
+      pendingCount: 0,
+      nextScheduledAt: null,
+      exactAlarm: 'unsupported',
+    };
+  }
+
+  const exactAlarm = await checkExactAlarmPermission();
+  let pendingCount = 0;
+  let nextScheduledMs: number | null = null;
+  let earliestAnyMs: number | null = null;
+  const nowMs = Date.now();
+
+  try {
+    const pending = await LocalNotifications.getPending();
+    pendingCount = pending.notifications.length;
+    for (const item of pending.notifications) {
+      const ms = parseScheduleTimestamp(item.schedule?.at);
+      if (ms === null) continue;
+      if (earliestAnyMs === null || ms < earliestAnyMs) {
+        earliestAnyMs = ms;
+      }
+      if (ms >= nowMs && (nextScheduledMs === null || ms < nextScheduledMs)) {
+        nextScheduledMs = ms;
+      }
+    }
+  } catch {
+    pendingCount = 0;
+  }
+
+  const chosenMs = nextScheduledMs ?? earliestAnyMs;
+  return {
+    isNative: true,
+    pendingCount,
+    nextScheduledAt: chosenMs !== null ? new Date(chosenMs).toISOString() : null,
+    exactAlarm,
+  };
+}
+
+export async function scheduleTestNotificationIn15Seconds(): Promise<
+  | { ok: true; scheduledAt: string; exactAlarm: UnifiedNotificationPermission }
+  | { ok: false; error: string }
+> {
+  if (!isNativePlatform()) {
+    return {
+      ok: false,
+      error: 'Esta prueba usa alarmas nativas y solo funciona en Android/iOS.',
+    };
+  }
+
+  let permission = await checkNotificationPermission();
+  if (permission === 'default') {
+    permission = await requestNotificationPermission();
+  }
+  if (permission !== 'granted') {
+    return {
+      ok: false,
+      error: `Permiso de notificaciones no concedido (estado: ${permission}).`,
+    };
+  }
+
+  await ensurePaymentNotificationChannel();
+  const exactAlarm = await checkExactAlarmPermission();
+  const targetDate = new Date(Date.now() + 15_000);
+
+  try {
+    await runInNativeScheduleQueue(async () => {
+      await LocalNotifications.schedule({
+        notifications: [
+          {
+            id: TEST_NOTIFICATION_ID,
+            title: 'Prueba - Cashflow',
+            body: 'Notificación de prueba programada hace 15 segundos.',
+            channelId: PAYMENT_CHANNEL_ID,
+            smallIcon: NOTIFICATION_SMALL_ICON,
+            iconColor: NOTIFICATION_ICON_COLOR,
+            autoCancel: true,
+            isExactNotification: exactAlarm === 'granted',
+            schedule: {
+              at: targetDate,
+              allowWhileIdle: true,
+            },
+          },
+        ],
+      });
+    });
+
+    return {
+      ok: true,
+      scheduledAt: targetDate.toISOString(),
+      exactAlarm,
+    };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return { ok: false, error: message };
+  }
+}

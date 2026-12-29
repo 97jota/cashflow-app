@@ -1,9 +1,16 @@
-import { AlertCircle, Check } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { AlertCircle, BellRing, Check, RefreshCw } from 'lucide-react';
 import type {
   NotificationDaysOption,
   NotificationPermissionState,
 } from '../hooks/usePaymentNotifications';
 import type { AppTheme } from '../hooks/useTheme';
+import {
+  getNotificationDiagnostics,
+  scheduleTestNotificationIn15Seconds,
+  type NotificationDiagnostics,
+  type UnifiedNotificationPermission,
+} from '../utils/notifications';
 
 interface ThemeOption {
   id: AppTheme;
@@ -52,20 +59,51 @@ const THEME_OPTIONS: ThemeOption[] = [
 interface NotificationOption {
   value: NotificationDaysOption;
   label: string;
+  fullWidthOnRow?: boolean;
 }
 
 const NOTIFICATION_OPTIONS: NotificationOption[] = [
-  { value: 0, label: 'Desactivadas' },
+  { value: 0, label: 'Desactivadas', fullWidthOnRow: true },
+  { value: 1, label: '1 día antes' },
   { value: 7, label: '7 días antes' },
   { value: 15, label: '15 días antes' },
   { value: 30, label: '30 días antes' },
 ];
+
+function formatExactAlarmLabel(state: UnifiedNotificationPermission): string {
+  switch (state) {
+    case 'granted':
+      return 'Concedido (exactas)';
+    case 'denied':
+      return 'Denegado (inexactas)';
+    case 'default':
+      return 'Sin definir';
+    case 'unsupported':
+      return 'No disponible (web)';
+  }
+}
+
+function formatScheduledDateTime(iso: string | null): string {
+  if (!iso) return 'Ninguna';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return 'Inválida';
+  return new Intl.DateTimeFormat('es-AR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).format(date);
+}
 
 interface SettingsPanelProps {
   theme: AppTheme;
   onChangeTheme: (theme: AppTheme) => void;
   notificationDays: NotificationDaysOption;
   notificationPermission: NotificationPermissionState;
+  notificationScheduleRevision?: number;
   onChangeNotificationDays: (days: NotificationDaysOption) => void;
 }
 
@@ -74,8 +112,65 @@ export function SettingsPanel({
   onChangeTheme,
   notificationDays,
   notificationPermission,
+  notificationScheduleRevision = 0,
   onChangeNotificationDays,
 }: SettingsPanelProps) {
+  const [diagnostics, setDiagnostics] = useState<NotificationDiagnostics | null>(null);
+  const [isLoadingDiagnostics, setIsLoadingDiagnostics] = useState<boolean>(false);
+  const [isSchedulingTest, setIsSchedulingTest] = useState<boolean>(false);
+  const [testFeedback, setTestFeedback] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
+
+  const loadDiagnostics = useCallback(async () => {
+    setIsLoadingDiagnostics(true);
+    try {
+      const next = await getNotificationDiagnostics();
+      setDiagnostics(next);
+    } finally {
+      setIsLoadingDiagnostics(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadDiagnostics();
+  }, [loadDiagnostics, notificationDays, notificationPermission, notificationScheduleRevision]);
+
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void loadDiagnostics();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, [loadDiagnostics]);
+
+  const handleScheduleTestNotification = useCallback(async () => {
+    setIsSchedulingTest(true);
+    setTestFeedback(null);
+    try {
+      const result = await scheduleTestNotificationIn15Seconds();
+      if (result.ok) {
+        setTestFeedback({
+          ok: true,
+          message: `Programada para las ${new Intl.DateTimeFormat('es-AR', {
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hour12: false,
+          }).format(new Date(result.scheduledAt))}. Podés cerrar la app para probar.`,
+        });
+      } else {
+        setTestFeedback({ ok: false, message: result.error });
+      }
+      await loadDiagnostics();
+    } finally {
+      setIsSchedulingTest(false);
+    }
+  }, [loadDiagnostics]);
+
   const showBlockedNotice =
     notificationDays > 0 &&
     (notificationPermission === 'denied' || notificationPermission === 'unsupported');
@@ -172,7 +267,8 @@ export function SettingsPanel({
             Notificaciones
           </h3>
           <p className="mt-1 text-xs text-ink-muted">
-            Recibí un aviso al abrir la app cuando falte poco para tu próximo cobro.
+            Elegí cuántos días antes recibir el aviso. También se envía un recordatorio el mismo
+            día del cobro a las 09:00.
           </p>
         </div>
 
@@ -191,6 +287,8 @@ export function SettingsPanel({
                 aria-checked={isActive}
                 onClick={() => onChangeNotificationDays(option.value)}
                 className={`min-h-[52px] flex items-center justify-between gap-2 rounded-xl border px-3.5 py-3 text-left transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
+                  option.fullWidthOnRow ? 'col-span-2 sm:col-span-4' : ''
+                } ${
                   isActive
                     ? 'border-accent bg-accent-soft ring-1 ring-accent/35'
                     : 'border-line-input bg-canvas hover:border-line-hover hover:bg-surface-hover'
@@ -223,10 +321,91 @@ export function SettingsPanel({
             <span>
               {notificationPermission === 'unsupported'
                 ? 'Este navegador no soporta notificaciones y no se podrán enviar avisos.'
-                : 'El permiso está bloqueado en tu navegador y no se podrán enviar notificaciones. Podés habilitarlo desde la configuración del sitio.'}
+                : 'El permiso está bloqueado y no se podrán enviar notificaciones. Podés habilitarlo desde la configuración de la app o del sitio.'}
             </span>
           </div>
         )}
+
+        {/* Temporary native notification diagnostics */}
+        <div className="mt-4 pt-4 border-t border-line space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="text-xs font-semibold text-ink-secondary">
+              Diagnóstico de alertas (temporal)
+            </h4>
+            <button
+              type="button"
+              onClick={() => void loadDiagnostics()}
+              disabled={isLoadingDiagnostics}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-line-input bg-canvas px-2.5 py-1.5 text-[11px] font-medium text-ink-secondary hover:bg-surface-hover hover:text-ink transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw
+                aria-hidden="true"
+                className={`h-3.5 w-3.5 ${isLoadingDiagnostics ? 'animate-spin' : ''}`}
+              />
+              <span>Actualizar</span>
+            </button>
+          </div>
+
+          <div className="rounded-xl border border-line bg-canvas px-3.5 py-3 space-y-2 text-xs">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-ink-muted">Alertas pendientes</span>
+              <span className="font-mono tabular-nums text-ink font-medium">
+                {diagnostics
+                  ? diagnostics.isNative
+                    ? diagnostics.pendingCount
+                    : '— (web)'
+                  : '...'}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-ink-muted">Próxima programada</span>
+              <span className="font-mono tabular-nums text-ink text-right">
+                {diagnostics
+                  ? diagnostics.isNative
+                    ? formatScheduledDateTime(diagnostics.nextScheduledAt)
+                    : '— (web)'
+                  : '...'}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-ink-muted">Alarmas exactas</span>
+              <span
+                className={`font-medium text-right ${
+                  diagnostics?.exactAlarm === 'granted'
+                    ? 'text-accent-text'
+                    : diagnostics?.exactAlarm === 'denied'
+                      ? 'text-warning-strong'
+                      : 'text-ink-secondary'
+                }`}
+              >
+                {diagnostics ? formatExactAlarmLabel(diagnostics.exactAlarm) : '...'}
+              </span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => void handleScheduleTestNotification()}
+            disabled={isSchedulingTest}
+            className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl border border-line-input bg-canvas hover:bg-surface-hover hover:border-line-hover active:scale-[0.99] px-4 py-2.5 text-sm font-medium text-ink transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+          >
+            <BellRing aria-hidden="true" className="h-4 w-4 text-accent-text shrink-0" />
+            <span>
+              {isSchedulingTest ? 'Programando prueba...' : 'Probar notificación (15 seg)'}
+            </span>
+          </button>
+
+          {testFeedback && (
+            <p
+              role="status"
+              className={`text-xs leading-relaxed ${
+                testFeedback.ok ? 'text-accent-text' : 'text-warning-strong'
+              }`}
+            >
+              {testFeedback.message}
+            </p>
+          )}
+        </div>
       </section>
     </div>
   );

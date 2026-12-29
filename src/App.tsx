@@ -216,6 +216,7 @@ export default function App() {
   const {
     daysBefore: notificationDays,
     permission: notificationPermission,
+    scheduleRevision: notificationScheduleRevision,
     selectDaysBefore: handleChangeNotificationDays,
   } = usePaymentNotifications(upcomingPaymentDates);
 
@@ -465,6 +466,7 @@ export default function App() {
             onChangeTheme={setTheme}
             notificationDays={notificationDays}
             notificationPermission={notificationPermission}
+            notificationScheduleRevision={notificationScheduleRevision}
             onChangeNotificationDays={(days) => void handleChangeNotificationDays(days)}
           />
         )}
