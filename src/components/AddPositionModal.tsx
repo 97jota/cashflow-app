@@ -295,6 +295,7 @@ export function AddPositionModal({
       <RequestTickerModal
         isOpen={isRequestModalOpen}
         initialTicker={requestedTickerSeed}
+        availableTickers={tickers}
         onClose={() => {
           setIsRequestModalOpen(false);
           setRequestedTickerSeed('');
