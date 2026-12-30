@@ -6,34 +6,130 @@ import type {
   CurrencyTotals,
   PortfolioPosition,
   PortfolioSummary,
+  VariableNoAmountAjuste,
   WholesaleFxRate,
 } from '../types';
 
 const MS_PER_DAY = 86_400_000;
 
+export const VARIABLE_INDEX_ORDER: VariableNoAmountAjuste[] = [
+  'CER',
+  'TAMAR',
+  'BADLAR',
+  'DUAL',
+  'TASA_VARIABLE',
+];
+
 export const ESTIMATED_PAYMENTS_NOTE =
   '~ incluye pagos variables/indexados estimados a valores actuales';
 
+export const DOLLAR_LINKED_INLINE_NOTE = 'al TC mayorista de hoy';
+export const DOLLAR_LINKED_TOTAL_NOTE = 'incluye Dollar Linked al TC mayorista de hoy';
+
 export function normalizeBondAjuste(ajuste?: string | null): BondAjuste {
-  const normalized = typeof ajuste === 'string' ? ajuste.trim().toUpperCase() : '';
+  const normalized =
+    typeof ajuste === 'string' ? ajuste.trim().toUpperCase().replace(/\s+/g, ' ') : '';
   if (normalized === 'CER') return 'CER';
-  if (normalized === 'DOLLAR_LINKED') return 'DOLLAR_LINKED';
-  if (normalized === 'TASA_VARIABLE') return 'TASA_VARIABLE';
+  if (normalized === 'TAMAR') return 'TAMAR';
+  if (normalized === 'BADLAR') return 'BADLAR';
+  if (normalized === 'DUAL' || normalized === 'DUALES') return 'DUAL';
+  if (
+    normalized === 'DOLLAR_LINKED' ||
+    normalized === 'DOLLAR LINKED' ||
+    normalized === 'DL'
+  ) {
+    return 'DOLLAR_LINKED';
+  }
+  if (normalized === 'TASA_VARIABLE' || normalized === 'TASA VARIABLE') {
+    return 'TASA_VARIABLE';
+  }
   return 'FIJO';
+}
+
+export function getVariableNoAmountType(
+  ajuste?: string | null,
+): VariableNoAmountAjuste | null {
+  const normalized = normalizeBondAjuste(ajuste);
+  if (
+    normalized === 'CER' ||
+    normalized === 'TAMAR' ||
+    normalized === 'BADLAR' ||
+    normalized === 'DUAL' ||
+    normalized === 'TASA_VARIABLE'
+  ) {
+    return normalized;
+  }
+  return null;
+}
+
+export function isVariableNoAmountAjuste(ajuste?: string | null): boolean {
+  return getVariableNoAmountType(ajuste) !== null;
+}
+
+export function isDollarLinkedAjuste(ajuste?: string | null): boolean {
+  return normalizeBondAjuste(ajuste) === 'DOLLAR_LINKED';
 }
 
 export function isVariableAjuste(ajuste?: string | null): boolean {
   return normalizeBondAjuste(ajuste) !== 'FIJO';
 }
 
-export function getAjusteBadgeLabel(ajuste?: string | null): 'CER' | 'DL' | 'VAR' | null {
+export function getVariablePaymentLabel(ajuste?: string | null): string | null {
+  switch (getVariableNoAmountType(ajuste)) {
+    case 'CER':
+      return 'Pago variable (ajusta por CER)';
+    case 'TAMAR':
+      return 'Pago variable (ajusta por TAMAR)';
+    case 'BADLAR':
+      return 'Pago variable (ajusta por BADLAR)';
+    case 'DUAL':
+      return 'Pago variable (bono Dual)';
+    case 'TASA_VARIABLE':
+      return 'Pago variable (tasa variable)';
+    default:
+      return null;
+  }
+}
+
+export function sortVariableTypes(
+  types: Iterable<VariableNoAmountAjuste>,
+): VariableNoAmountAjuste[] {
+  const set = new Set(types);
+  return VARIABLE_INDEX_ORDER.filter((code) => set.has(code));
+}
+
+export function formatVariableTypeLabel(type: VariableNoAmountAjuste): string {
+  return type === 'TASA_VARIABLE' ? 'tasa variable' : type;
+}
+
+export function formatVariableTypesList(types: Iterable<VariableNoAmountAjuste>): string {
+  return sortVariableTypes(types).map(formatVariableTypeLabel).join('/');
+}
+
+export function formatVariablePaymentsNote(
+  types: Iterable<VariableNoAmountAjuste>,
+): string | null {
+  const formatted = formatVariableTypesList(types);
+  if (!formatted) return null;
+  return `+ pagos variables (${formatted})`;
+}
+
+export function getAjusteBadgeLabel(
+  ajuste?: string | null,
+): 'CER' | 'TAMAR' | 'BADLAR' | 'DUAL' | 'DL' | 'Variable' | null {
   switch (normalizeBondAjuste(ajuste)) {
     case 'CER':
       return 'CER';
+    case 'TAMAR':
+      return 'TAMAR';
+    case 'BADLAR':
+      return 'BADLAR';
+    case 'DUAL':
+      return 'DUAL';
     case 'DOLLAR_LINKED':
       return 'DL';
     case 'TASA_VARIABLE':
-      return 'VAR';
+      return 'Variable';
     default:
       return null;
   }
@@ -42,11 +138,17 @@ export function getAjusteBadgeLabel(ajuste?: string | null): 'CER' | 'DL' | 'VAR
 export function getAjusteTooltip(ajuste?: string | null): string | undefined {
   switch (normalizeBondAjuste(ajuste)) {
     case 'CER':
-      return 'Ajusta por CER (estimado a valores actuales)';
+      return 'Pago variable (ajusta por CER)';
+    case 'TAMAR':
+      return 'Pago variable (ajusta por TAMAR)';
+    case 'BADLAR':
+      return 'Pago variable (ajusta por BADLAR)';
+    case 'DUAL':
+      return 'Pago variable (bono Dual)';
     case 'DOLLAR_LINKED':
-      return 'Dollar Linked (estimado al tipo de cambio actual)';
+      return 'Dollar Linked (al TC mayorista de hoy)';
     case 'TASA_VARIABLE':
-      return 'Tasa variable (estimado a tasas actuales)';
+      return 'Pago variable (tasa variable)';
     default:
       return undefined;
   }
@@ -218,6 +320,7 @@ export function computeCashFlows(
         : 100;
     const factor = position.nominales / base;
     const ajuste = normalizeBondAjuste(bond.ajuste);
+    const isVarNoAmount = isVariableNoAmountAjuste(ajuste);
     const hasValidTcBase =
       typeof bond.tc_base === 'number' &&
       Number.isFinite(bond.tc_base) &&
@@ -231,6 +334,27 @@ export function computeCashFlows(
       if (!dateObj) return;
       const daysUntil = diffInDays(today, dateObj);
       if (daysUntil < 0) return;
+
+      if (isVarNoAmount) {
+        rows.push({
+          id: `${bond.ticker}-${pago.fecha}-${index}`,
+          fecha: pago.fecha,
+          year: dateObj.getFullYear(),
+          daysUntil,
+          ticker: bond.ticker,
+          nombre: bond.nombre,
+          tipo: bond.tipo,
+          moneda: bond.moneda || 'ARS',
+          ajuste,
+          isVariableNoAmount: true,
+          tcApplied: false,
+          nominales: position.nominales,
+          renta: 0,
+          amortizacion: 0,
+          total: 0,
+        });
+        return;
+      }
 
       const renta = totalFactor * (Number.isFinite(pago.renta) ? pago.renta : 0);
       const amortizacion =
@@ -249,6 +373,7 @@ export function computeCashFlows(
         tipo: bond.tipo,
         moneda: bond.moneda || 'USD',
         ajuste,
+        isVariableNoAmount: false,
         tcApplied,
         nominales: position.nominales,
         renta,
@@ -274,13 +399,32 @@ export function normalizeSummaryCurrency(moneda: string): string {
 export function computeSummary(rows: CashFlowRow[]): PortfolioSummary {
   const totalsNext30Days: CurrencyTotals = {};
   const totalsAllFuture: CurrencyTotals = {};
+  const variableTypesNext30Set = new Set<VariableNoAmountAjuste>();
+  const variableTypesAllSet = new Set<VariableNoAmountAjuste>();
   let countNext30Days = 0;
+  let hasDollarLinkedNext30Days = false;
+  let hasDollarLinkedAllFuture = false;
 
   for (const row of rows) {
+    const varType = getVariableNoAmountType(row.ajuste);
+    const isDL = isDollarLinkedAjuste(row.ajuste);
+
+    if (varType) {
+      variableTypesAllSet.add(varType);
+      if (row.daysUntil <= 30) {
+        variableTypesNext30Set.add(varType);
+        countNext30Days += 1;
+      }
+      continue;
+    }
+
     const currency = normalizeSummaryCurrency(row.moneda);
     totalsAllFuture[currency] = (totalsAllFuture[currency] ?? 0) + row.total;
+    if (isDL) hasDollarLinkedAllFuture = true;
+
     if (row.daysUntil <= 30) {
       totalsNext30Days[currency] = (totalsNext30Days[currency] ?? 0) + row.total;
+      if (isDL) hasDollarLinkedNext30Days = true;
       countNext30Days += 1;
     }
   }
@@ -289,13 +433,19 @@ export function computeSummary(rows: CashFlowRow[]): PortfolioSummary {
     return {
       totalsNext30Days,
       countNext30Days: 0,
+      hasDollarLinkedNext30Days: false,
+      variableTypesNext30Days: [],
       totalsAllFuture,
       countAllFuture: 0,
+      hasDollarLinkedAllFuture: false,
+      variableTypesAllFuture: [],
       lastPaymentDate: null,
       nextPaymentDate: null,
       nextPaymentDays: null,
       nextPaymentTickers: [],
       nextPaymentTotals: {},
+      nextPaymentHasDollarLinked: false,
+      nextPaymentVariableTypes: [],
     };
   }
 
@@ -303,24 +453,40 @@ export function computeSummary(rows: CashFlowRow[]): PortfolioSummary {
   const last = rows[rows.length - 1];
   const nextTickersSet = new Set<string>();
   const nextPaymentTotals: CurrencyTotals = {};
+  const nextVariableTypesSet = new Set<VariableNoAmountAjuste>();
+  let nextPaymentHasDollarLinked = false;
 
   for (const row of rows) {
     if (row.fecha !== first.fecha) break;
     nextTickersSet.add(row.ticker);
+    const varType = getVariableNoAmountType(row.ajuste);
+    if (varType) {
+      nextVariableTypesSet.add(varType);
+      continue;
+    }
     const currency = normalizeSummaryCurrency(row.moneda);
     nextPaymentTotals[currency] = (nextPaymentTotals[currency] ?? 0) + row.total;
+    if (isDollarLinkedAjuste(row.ajuste)) {
+      nextPaymentHasDollarLinked = true;
+    }
   }
 
   return {
     totalsNext30Days,
     countNext30Days,
+    hasDollarLinkedNext30Days,
+    variableTypesNext30Days: sortVariableTypes(variableTypesNext30Set),
     totalsAllFuture,
     countAllFuture: rows.length,
+    hasDollarLinkedAllFuture,
+    variableTypesAllFuture: sortVariableTypes(variableTypesAllSet),
     lastPaymentDate: last.fecha,
     nextPaymentDate: first.fecha,
     nextPaymentDays: first.daysUntil,
     nextPaymentTickers: Array.from(nextTickersSet),
     nextPaymentTotals,
+    nextPaymentHasDollarLinked,
+    nextPaymentVariableTypes: sortVariableTypes(nextVariableTypesSet),
   };
 }
 

@@ -9,22 +9,23 @@ const VIEWPORT_MARGIN = 12;
 const POPOVER_GAP = 8;
 const POPOVER_MAX_WIDTH = 272;
 
-export type AjusteBadgeCode = 'CER' | 'DL' | 'VAR' | 'TAMAR';
+export type AjusteBadgeCode = 'CER' | 'TAMAR' | 'BADLAR' | 'DUAL' | 'DL' | 'Variable';
 
 export const AJUSTE_BADGE_DESCRIPTIONS: Record<AjusteBadgeCode, string> = {
-  VAR: 'Tasa variable: los cupones dependen de una tasa de referencia (como TAMAR o Badlar) y su monto puede variar en cada pago.',
+  Variable:
+    'Tasa variable: los cupones dependen de una tasa de referencia y su monto final es variable.',
   TAMAR:
-    'Ajustado por TAMAR: los cupones se calculan según la evolución de la tasa mayorista de plazos fijos en pesos.',
-  CER: 'Ajustado por CER: los cupones y/o amortizaciones se actualizan según la inflación oficial.',
-  DL: 'Dollar Linked: el activo está atado al dólar oficial; los pagos se calculan en dólares y se cobran en pesos al tipo de cambio correspondiente.',
+    'Ajustado por TAMAR: los cupones se calculan según la evolución de la tasa mayorista de plazos fijos en pesos. El monto final es variable.',
+  BADLAR:
+    'Ajustado por BADLAR: los cupones se calculan según la tasa de interés de depósitos a plazo fijo en pesos. El monto final es variable.',
+  DUAL: 'Bono Dual: ajusta según las condiciones duales (mayor rendimiento entre tasa y CER/inflación). El monto final es variable.',
+  CER: 'Ajustado por CER: los cupones y/o amortizaciones se actualizan según la inflación oficial. El monto final es variable.',
+  DL: 'Dollar Linked: el activo está atado al dólar oficial; los pagos se calculan en dólares y se cobran en pesos al TC mayorista de hoy.',
 };
 
 export function resolveAjusteBadgeCode(
   ajuste?: BondAjuste | string | null,
 ): AjusteBadgeCode | null {
-  if (typeof ajuste === 'string' && ajuste.trim().toUpperCase() === 'TAMAR') {
-    return 'TAMAR';
-  }
   return getAjusteBadgeLabel(ajuste);
 }
 

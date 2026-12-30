@@ -1,4 +1,13 @@
-export type BondAjuste = 'FIJO' | 'CER' | 'DOLLAR_LINKED' | 'TASA_VARIABLE';
+export type VariableNoAmountAjuste = 'CER' | 'TAMAR' | 'BADLAR' | 'DUAL' | 'TASA_VARIABLE';
+
+export type BondAjuste =
+  | 'FIJO'
+  | 'DOLLAR_LINKED'
+  | 'CER'
+  | 'TAMAR'
+  | 'BADLAR'
+  | 'DUAL'
+  | 'TASA_VARIABLE';
 
 export interface BondPaymentRaw {
   fecha: string;
@@ -16,7 +25,7 @@ export interface BondInfoRaw {
   tipo: string;
   moneda: string;
   base_nominales?: number;
-  ajuste?: BondAjuste;
+  ajuste?: BondAjuste | string;
   tc_base?: number;
   pagos: BondPaymentRaw[];
 }
@@ -55,6 +64,7 @@ export interface CashFlowRow {
   tipo: string;
   moneda: string;
   ajuste?: BondAjuste;
+  isVariableNoAmount?: boolean;
   tcApplied?: boolean;
   nominales: number;
   renta: number;
@@ -67,11 +77,17 @@ export type CurrencyTotals = Record<string, number>;
 export interface PortfolioSummary {
   totalsNext30Days: CurrencyTotals;
   countNext30Days: number;
+  hasDollarLinkedNext30Days: boolean;
+  variableTypesNext30Days: VariableNoAmountAjuste[];
   totalsAllFuture: CurrencyTotals;
   countAllFuture: number;
+  hasDollarLinkedAllFuture: boolean;
+  variableTypesAllFuture: VariableNoAmountAjuste[];
   lastPaymentDate: string | null;
   nextPaymentDate: string | null;
   nextPaymentDays: number | null;
   nextPaymentTickers: string[];
   nextPaymentTotals: CurrencyTotals;
+  nextPaymentHasDollarLinked: boolean;
+  nextPaymentVariableTypes: VariableNoAmountAjuste[];
 }

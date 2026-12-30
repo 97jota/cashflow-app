@@ -27,14 +27,17 @@ import {
   readCachedMepFx,
   readCachedWholesaleFx,
 } from './services/fxApi';
-import type { BondsCatalog, WholesaleFxRate } from './types';
+import type { BondsCatalog, VariableNoAmountAjuste, WholesaleFxRate } from './types';
 import {
   computeCashFlows,
   computeSummary,
   formatDateAR,
   formatSyncTimestamp,
   getSortedCurrencies,
-  isVariableAjuste,
+  getVariableNoAmountType,
+  isDollarLinkedAjuste,
+  normalizeBondAjuste,
+  sortVariableTypes,
 } from './utils/cashflow';
 
 type AppTab = 'summary' | 'portfolio' | 'calendar' | 'settings';
@@ -226,15 +229,26 @@ export default function App() {
     const rowsForDate = cashFlows.filter((row) => row.fecha === first.fecha);
     const byCurrency: Record<string, CurrencyBreakdown> = {};
     const estimatedCurrencies: Record<string, boolean> = {};
+    const variableTypesSet = new Set<VariableNoAmountAjuste>();
     let hasEstimated = false;
+    let hasDollarLinked = false;
 
     for (const row of rowsForDate) {
+      const varType = getVariableNoAmountType(row.ajuste);
+      if (varType) {
+        variableTypesSet.add(varType);
+        continue;
+      }
+
       const entry = byCurrency[row.moneda] ?? { renta: 0, amortizacion: 0, total: 0 };
       entry.renta += row.renta;
       entry.amortizacion += row.amortizacion;
       entry.total += row.total;
       byCurrency[row.moneda] = entry;
-      if (isVariableAjuste(row.ajuste)) {
+
+      const isDL = isDollarLinkedAjuste(row.ajuste);
+      if (isDL) hasDollarLinked = true;
+      if (isDL || normalizeBondAjuste(row.ajuste) === 'TASA_VARIABLE') {
         estimatedCurrencies[row.moneda] = true;
         hasEstimated = true;
       }
@@ -253,6 +267,8 @@ export default function App() {
       currencies,
       estimatedCurrencies,
       hasEstimated,
+      hasDollarLinked,
+      variableTypes: sortVariableTypes(variableTypesSet),
     };
   }, [cashFlows]);
 

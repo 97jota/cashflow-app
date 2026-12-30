@@ -1,9 +1,12 @@
 import { ChevronRight } from 'lucide-react';
-import type { CurrencyTotals, PortfolioSummary } from '../types';
+import type { CurrencyTotals, PortfolioSummary, VariableNoAmountAjuste } from '../types';
 import {
+  DOLLAR_LINKED_TOTAL_NOTE,
   formatDateAR,
   formatMonthYearAR,
   formatRelativeDays,
+  formatVariablePaymentsNote,
+  formatVariableTypesList,
   getSortedCurrencies,
   normalizeSummaryCurrency,
 } from '../utils/cashflow';
@@ -21,15 +24,25 @@ function CurrencyStack({
   totals,
   emptyCurrency,
   numberClassName,
+  variableTypes,
 }: {
   totals: CurrencyTotals;
   emptyCurrency: string;
   numberClassName: string;
+  variableTypes: VariableNoAmountAjuste[];
 }) {
   const currencies = getSortedCurrencies(totals);
   const currencyClassName = 'ml-1.5 font-sans text-xs font-normal text-ink-muted';
+  const variableNote = formatVariablePaymentsNote(variableTypes);
 
   if (currencies.length === 0) {
+    if (variableNote) {
+      return (
+        <p className="text-sm font-medium text-warning-strong leading-snug">
+          Pagos variables ({formatVariableTypesList(variableTypes)})
+        </p>
+      );
+    }
     return (
       <p className="leading-tight">
         <CompactAmount
@@ -58,6 +71,26 @@ function CurrencyStack({
   );
 }
 
+function SummaryNotes({
+  variableTypes,
+  hasDollarLinked,
+  hideVariableNote = false,
+}: {
+  variableTypes: VariableNoAmountAjuste[];
+  hasDollarLinked: boolean;
+  hideVariableNote?: boolean;
+}) {
+  const variableNote = hideVariableNote ? null : formatVariablePaymentsNote(variableTypes);
+  if (!variableNote && !hasDollarLinked) return null;
+
+  return (
+    <div className="mt-1 space-y-0.5 text-[11px] leading-snug">
+      {variableNote && <p className="text-warning-strong">{variableNote}</p>}
+      {hasDollarLinked && <p className="text-ink-muted">{DOLLAR_LINKED_TOTAL_NOTE}</p>}
+    </div>
+  );
+}
+
 export function SummaryStrip({
   summary,
   hasPortfolio,
@@ -68,6 +101,9 @@ export function SummaryStrip({
   const has30DayCash = summary.countNext30Days > 0;
   const hasFutureCash = summary.countAllFuture > 0;
   const normalizedEmptyCurrency = normalizeSummaryCurrency(primaryCurrency);
+
+  const has30DayCurrencies = getSortedCurrencies(summary.totalsNext30Days).length > 0;
+  const hasFutureCurrencies = getSortedCurrencies(summary.totalsAllFuture).length > 0;
 
   if (isLoading) {
     return (
@@ -129,6 +165,12 @@ export function SummaryStrip({
           <span>Sin fecha próxima</span>
         )}
       </div>
+      {formattedNextDate && (
+        <SummaryNotes
+          variableTypes={summary.nextPaymentVariableTypes}
+          hasDollarLinked={summary.nextPaymentHasDollarLinked}
+        />
+      )}
     </div>
   );
 
@@ -172,12 +214,20 @@ export function SummaryStrip({
             <CurrencyStack
               totals={summary.totalsNext30Days}
               emptyCurrency={normalizedEmptyCurrency}
+              variableTypes={summary.variableTypesNext30Days}
               numberClassName={`font-mono tabular-nums text-xl sm:text-[22px] leading-tight font-semibold ${
                 has30DayCash ? 'text-accent-text' : 'text-ink-secondary'
               }`}
             />
           )}
         </div>
+        {hasPortfolio && (
+          <SummaryNotes
+            variableTypes={summary.variableTypesNext30Days}
+            hasDollarLinked={summary.hasDollarLinkedNext30Days}
+            hideVariableNote={!has30DayCurrencies}
+          />
+        )}
         <p className="mt-1.5 text-xs text-ink-muted">
           {!hasPortfolio
             ? 'Agregá activos para proyectar'
@@ -199,12 +249,20 @@ export function SummaryStrip({
             <CurrencyStack
               totals={summary.totalsAllFuture}
               emptyCurrency={normalizedEmptyCurrency}
+              variableTypes={summary.variableTypesAllFuture}
               numberClassName={`font-mono tabular-nums text-xl sm:text-[22px] leading-tight font-semibold ${
                 hasFutureCash ? 'text-ink' : 'text-ink-secondary'
               }`}
             />
           )}
         </div>
+        {hasPortfolio && (
+          <SummaryNotes
+            variableTypes={summary.variableTypesAllFuture}
+            hasDollarLinked={summary.hasDollarLinkedAllFuture}
+            hideVariableNote={!hasFutureCurrencies}
+          />
+        )}
         <p className="mt-1.5 text-xs text-ink-muted">
           {!hasPortfolio
             ? 'Renta y amortización pendiente'

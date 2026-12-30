@@ -1,8 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Maximize2, X } from 'lucide-react';
-import type { CashFlowRow, WholesaleFxRate } from '../types';
-import { formatMoney, normalizeSummaryCurrency } from '../utils/cashflow';
+import type { CashFlowRow, VariableNoAmountAjuste, WholesaleFxRate } from '../types';
+import {
+  DOLLAR_LINKED_TOTAL_NOTE,
+  formatMoney,
+  formatVariablePaymentsNote,
+  formatVariableTypesList,
+  getVariableNoAmountType,
+  isDollarLinkedAjuste,
+  normalizeSummaryCurrency,
+  sortVariableTypes,
+} from '../utils/cashflow';
 import { CompactAmount } from './CompactAmount';
 
 type ProjectionGranularity = 'year' | 'month';
@@ -15,6 +24,8 @@ interface ProjectionBucket {
   totalArs: number;
   unifiedUsd: number;
   count: number;
+  hasDollarLinked: boolean;
+  variableTypes: VariableNoAmountAjuste[];
 }
 
 const SHORT_MONTHS = [
@@ -53,12 +64,15 @@ function buildBuckets(
   fxRate: number | null,
 ): ProjectionBucket[] {
   const map = new Map<string, ProjectionBucket>();
+  const variableSets = new Map<string, Set<VariableNoAmountAjuste>>();
 
   for (const row of rows) {
-    const normalized = normalizeSummaryCurrency(row.moneda);
-    if (normalized !== 'USD' && normalized !== 'ARS') continue;
     const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(row.fecha.trim());
     if (!match) continue;
+
+    const varType = getVariableNoAmountType(row.ajuste);
+    const normalized = normalizeSummaryCurrency(row.moneda);
+    if (!varType && normalized !== 'USD' && normalized !== 'ARS') continue;
 
     const year = match[1];
     const monthIndex = Number(match[2]) - 1;
@@ -77,6 +91,8 @@ function buildBuckets(
               totalArs: 0,
               unifiedUsd: 0,
               count: 0,
+              hasDollarLinked: false,
+              variableTypes: [],
             }
           : {
               key,
@@ -86,8 +102,21 @@ function buildBuckets(
               totalArs: 0,
               unifiedUsd: 0,
               count: 0,
+              hasDollarLinked: false,
+              variableTypes: [],
             };
       map.set(key, bucket);
+    }
+
+    if (varType) {
+      let varSet = variableSets.get(key);
+      if (!varSet) {
+        varSet = new Set<VariableNoAmountAjuste>();
+        variableSets.set(key, varSet);
+      }
+      varSet.add(varType);
+      bucket.count += 1;
+      continue;
     }
 
     if (normalized === 'USD') {
@@ -95,11 +124,21 @@ function buildBuckets(
       bucket.unifiedUsd += row.total;
     } else {
       bucket.totalArs += row.total;
+      if (isDollarLinkedAjuste(row.ajuste)) {
+        bucket.hasDollarLinked = true;
+      }
       if (fxRate !== null && fxRate > 0) {
         bucket.unifiedUsd += row.total / fxRate;
       }
     }
     bucket.count += 1;
+  }
+
+  for (const [key, bucket] of map.entries()) {
+    const varSet = variableSets.get(key);
+    if (varSet) {
+      bucket.variableTypes = sortVariableTypes(varSet);
+    }
   }
 
   return Array.from(map.values()).sort((a, b) => a.key.localeCompare(b.key));
@@ -183,14 +222,23 @@ export function CashFlowProjectionCard({
     return max;
   }, [buckets]);
 
-  const { grandTotalUsd, grandTotalArs } = useMemo(() => {
+  const { grandTotalUsd, grandTotalArs, grandHasDollarLinked, grandVariableTypes } = useMemo(() => {
     let usd = 0;
     let ars = 0;
+    let hasDL = false;
+    const varSet = new Set<VariableNoAmountAjuste>();
     for (const bucket of buckets) {
       usd += bucket.totalUsd;
       ars += bucket.totalArs;
+      if (bucket.hasDollarLinked) hasDL = true;
+      for (const code of bucket.variableTypes) varSet.add(code);
     }
-    return { grandTotalUsd: usd, grandTotalArs: ars };
+    return {
+      grandTotalUsd: usd,
+      grandTotalArs: ars,
+      grandHasDollarLinked: hasDL,
+      grandVariableTypes: sortVariableTypes(varSet),
+    };
   }, [buckets]);
 
   const activeBucket = useMemo(() => {
@@ -249,6 +297,7 @@ export function CashFlowProjectionCard({
   const hasData = buckets.length > 0 && maxUnifiedUsd > 0;
   const hasUsd = grandTotalUsd > 0;
   const hasArs = grandTotalArs > 0;
+  const grandVariableNote = formatVariablePaymentsNote(grandVariableTypes);
   const formattedFxRate =
     fxRate !== null
       ? new Intl.NumberFormat('es-AR', {
@@ -261,6 +310,9 @@ export function CashFlowProjectionCard({
       ? `Gráfico unificado en USD (TC MEP: $${formattedFxRate})`
       : 'TC MEP no disponible: las barras solo reflejan cobros en USD.'
     : null;
+  const emptyChartMessage = grandVariableNote
+    ? `Solo tenés pagos variables (${formatVariableTypesList(grandVariableTypes)}) sin monto fijo proyectado.`
+    : 'Sin cobros proyectados';
 
   const shouldScrollPreview = granularity === 'month' || buckets.length > 7;
   const shouldScrollExpanded = granularity === 'month' || buckets.length > 8;
@@ -302,9 +354,7 @@ export function CashFlowProjectionCard({
         >
           {!hasData ? (
             <div className="h-[144px] rounded-xl border border-dashed border-line bg-canvas/50 flex items-center justify-center px-4 text-center">
-              <p className="text-xs text-ink-muted">
-                Sin cobros proyectados
-              </p>
+              <p className="text-xs text-ink-muted">{emptyChartMessage}</p>
             </div>
           ) : (
             <div className="h-[152px] rounded-xl bg-surface-alt border border-line px-3 pt-4 pb-2.5 flex flex-col">
@@ -338,7 +388,7 @@ export function CashFlowProjectionCard({
                             aria-hidden="true"
                             className="w-full max-w-[36px] rounded-t-md bg-accent transition-all duration-300"
                             style={{
-                              height: `${Math.max(heightPct, 4)}%`,
+                              height: `${bucket.unifiedUsd > 0 ? Math.max(heightPct, 4) : 0}%`,
                             }}
                           />
                         </div>
@@ -352,8 +402,14 @@ export function CashFlowProjectionCard({
               </div>
             </div>
           )}
-          {fxNote && hasData && (
-            <p className="mt-2 text-[11px] text-ink-muted leading-snug">{fxNote}</p>
+          {hasData && (fxNote || grandVariableNote || grandHasDollarLinked) && (
+            <div className="mt-2 space-y-0.5 text-[11px] leading-snug">
+              {grandVariableNote && <p className="text-warning-strong">{grandVariableNote}</p>}
+              {grandHasDollarLinked && (
+                <p className="text-ink-muted">{DOLLAR_LINKED_TOTAL_NOTE}</p>
+              )}
+              {fxNote && <p className="text-ink-muted">{fxNote}</p>}
+            </div>
           )}
         </button>
       </section>
@@ -413,6 +469,11 @@ export function CashFlowProjectionCard({
                             currencyClassName="ml-1 font-sans text-[11px] font-normal text-ink-muted"
                           />
                         )}
+                        {grandVariableNote && (
+                          <span className="text-[11px] text-warning-strong">
+                            {grandVariableNote}
+                          </span>
+                        )}
                       </>
                     ) : (
                       'Solo pagos futuros de tu cartera actual'
@@ -442,9 +503,7 @@ export function CashFlowProjectionCard({
               <div className="flex-1 min-h-0 flex flex-col p-5 gap-4 overflow-y-auto overscroll-contain">
                 {!hasData ? (
                   <div className="flex-1 min-h-[240px] rounded-xl border border-dashed border-line bg-canvas/50 flex items-center justify-center px-6 text-center">
-                    <p className="text-sm text-ink-muted">
-                      Sin cobros proyectados
-                    </p>
+                    <p className="text-sm text-ink-muted">{emptyChartMessage}</p>
                   </div>
                 ) : (
                   <>
@@ -455,33 +514,58 @@ export function CashFlowProjectionCard({
                         aria-live="polite"
                         className="rounded-xl border border-accent-border bg-accent-soft px-4 py-3 flex items-center justify-between gap-4 shrink-0"
                       >
-                        <div className="min-w-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                          <span className="text-sm font-semibold text-ink">
-                            {activeBucket.fullLabel}
-                          </span>
-                          <span className="text-xs text-ink-muted tabular-nums">
-                            {activeBucket.count}{' '}
-                            {activeBucket.count === 1 ? 'cobro' : 'cobros'}
-                          </span>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                            <span className="text-sm font-semibold text-ink">
+                              {activeBucket.fullLabel}
+                            </span>
+                            <span className="text-xs text-ink-muted tabular-nums">
+                              {activeBucket.count}{' '}
+                              {activeBucket.count === 1 ? 'cobro' : 'cobros'}
+                            </span>
+                          </div>
+                          {(activeBucket.variableTypes.length > 0 ||
+                            activeBucket.hasDollarLinked) && (
+                            <div className="mt-1 space-y-0.5 text-[11px] leading-snug">
+                              {activeBucket.variableTypes.length > 0 && (
+                                <p className="text-warning-strong">
+                                  {formatVariablePaymentsNote(activeBucket.variableTypes)}
+                                </p>
+                              )}
+                              {activeBucket.hasDollarLinked && (
+                                <p className="text-ink-muted">{DOLLAR_LINKED_TOTAL_NOTE}</p>
+                              )}
+                            </div>
+                          )}
                         </div>
                         <div className="flex flex-col items-end gap-0.5 shrink-0">
-                          {(activeBucket.totalUsd > 0 || activeBucket.totalArs === 0) && (
-                            <CompactAmount
-                              value={activeBucket.totalUsd}
-                              currency="USD"
-                              align="right"
-                              numberClassName="font-mono tabular-nums text-base font-bold text-accent-text"
-                              currencyClassName="ml-1 font-sans text-xs font-normal text-ink-muted"
-                            />
-                          )}
-                          {activeBucket.totalArs > 0 && (
-                            <CompactAmount
-                              value={activeBucket.totalArs}
-                              currency="ARS"
-                              align="right"
-                              numberClassName="font-mono tabular-nums text-base font-bold text-accent-text"
-                              currencyClassName="ml-1 font-sans text-xs font-normal text-ink-muted"
-                            />
+                          {activeBucket.totalUsd === 0 &&
+                          activeBucket.totalArs === 0 &&
+                          activeBucket.variableTypes.length > 0 ? (
+                            <span className="text-xs font-medium text-warning-strong text-right">
+                              Solo pagos variables
+                            </span>
+                          ) : (
+                            <>
+                              {(activeBucket.totalUsd > 0 || activeBucket.totalArs === 0) && (
+                                <CompactAmount
+                                  value={activeBucket.totalUsd}
+                                  currency="USD"
+                                  align="right"
+                                  numberClassName="font-mono tabular-nums text-base font-bold text-accent-text"
+                                  currencyClassName="ml-1 font-sans text-xs font-normal text-ink-muted"
+                                />
+                              )}
+                              {activeBucket.totalArs > 0 && (
+                                <CompactAmount
+                                  value={activeBucket.totalArs}
+                                  currency="ARS"
+                                  align="right"
+                                  numberClassName="font-mono tabular-nums text-base font-bold text-accent-text"
+                                  currencyClassName="ml-1 font-sans text-xs font-normal text-ink-muted"
+                                />
+                              )}
+                            </>
                           )}
                         </div>
                       </div>
@@ -517,6 +601,12 @@ export function CashFlowProjectionCard({
                             if (bucket.totalArs > 0) {
                               ariaParts.push(formatMoney(bucket.totalArs, 'ARS'));
                             }
+                            const bucketVariableNote = formatVariablePaymentsNote(
+                              bucket.variableTypes,
+                            );
+                            if (bucketVariableNote) {
+                              ariaParts.push(bucketVariableNote);
+                            }
                             return (
                               <button
                                 key={bucket.key}
@@ -538,7 +628,7 @@ export function CashFlowProjectionCard({
                                         : 'bg-accent/85 group-hover:bg-accent'
                                     }`}
                                     style={{
-                                      height: `${Math.max(heightPct, 4)}%`,
+                                      height: `${bucket.unifiedUsd > 0 ? Math.max(heightPct, 4) : 0}%`,
                                     }}
                                   />
                                 </div>
@@ -559,8 +649,12 @@ export function CashFlowProjectionCard({
                       </div>
                     </div>
 
-                    {(fxNote || shouldScrollExpanded) && (
+                    {(fxNote || grandVariableNote || grandHasDollarLinked || shouldScrollExpanded) && (
                       <div className="space-y-1 text-[11px] text-ink-muted text-center shrink-0">
+                        {grandVariableNote && (
+                          <p className="text-warning-strong">{grandVariableNote}</p>
+                        )}
+                        {grandHasDollarLinked && <p>{DOLLAR_LINKED_TOTAL_NOTE}</p>}
                         {fxNote && <p>{fxNote}</p>}
                         {shouldScrollExpanded && (
                           <p>

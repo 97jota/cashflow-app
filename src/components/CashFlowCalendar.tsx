@@ -1,14 +1,25 @@
 import { useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import { ChevronDown, ChevronRight, SlidersHorizontal } from 'lucide-react';
-import type { CashFlowRow, CurrencyTotals, WholesaleFxRate } from '../types';
+import type {
+  CashFlowRow,
+  CurrencyTotals,
+  VariableNoAmountAjuste,
+  WholesaleFxRate,
+} from '../types';
 import {
+  DOLLAR_LINKED_INLINE_NOTE,
+  DOLLAR_LINKED_TOTAL_NOTE,
   ESTIMATED_PAYMENTS_NOTE,
   formatAmountMaybeEstimated,
   formatDateAR,
   formatRelativeDays,
+  formatVariablePaymentsNote,
   getSortedCurrencies,
-  isVariableAjuste,
+  getVariableNoAmountType,
+  isDollarLinkedAjuste,
+  normalizeBondAjuste,
   normalizeSummaryCurrency,
+  sortVariableTypes,
 } from '../utils/cashflow';
 import {
   CalendarFiltersModal,
@@ -58,6 +69,8 @@ interface MonthGroup {
   totals: CurrencyTotals;
   estimatedCurrencies: Record<string, boolean>;
   hasEstimated: boolean;
+  hasDollarLinked: boolean;
+  variableTypes: VariableNoAmountAjuste[];
   currencies: string[];
   hasSoonPayment: boolean;
 }
@@ -68,6 +81,8 @@ interface YearGroup {
   dates: DateGroup[];
   totals: CurrencyTotals;
   hasEstimated: boolean;
+  hasDollarLinked: boolean;
+  variableTypes: VariableNoAmountAjuste[];
 }
 
 function formatAssetCount(count: number): string {
@@ -122,6 +137,7 @@ export function CashFlowCalendar({
   const dateGroups = useMemo<DateGroup[]>(() => {
     const groups: DateGroup[] = [];
     const byDate = new Map<string, DateGroup>();
+    const varSets = new Map<string, Set<VariableNoAmountAjuste>>();
 
     for (const row of filteredRows) {
       let group = byDate.get(row.fecha);
@@ -135,12 +151,26 @@ export function CashFlowCalendar({
           currencies: [],
           estimatedCurrencies: {},
           hasEstimated: false,
+          hasDollarLinked: false,
+          variableTypes: [],
         };
         byDate.set(row.fecha, group);
         groups.push(group);
       }
 
       group.rows.push(row);
+
+      const varType = getVariableNoAmountType(row.ajuste);
+      if (varType) {
+        let varSet = varSets.get(row.fecha);
+        if (!varSet) {
+          varSet = new Set<VariableNoAmountAjuste>();
+          varSets.set(row.fecha, varSet);
+        }
+        varSet.add(varType);
+        continue;
+      }
+
       const entry = group.byCurrency[row.moneda] ?? {
         renta: 0,
         amortizacion: 0,
@@ -150,7 +180,10 @@ export function CashFlowCalendar({
       entry.amortizacion += row.amortizacion;
       entry.total += row.total;
       group.byCurrency[row.moneda] = entry;
-      if (isVariableAjuste(row.ajuste)) {
+
+      const isDL = isDollarLinkedAjuste(row.ajuste);
+      if (isDL) group.hasDollarLinked = true;
+      if (isDL || normalizeBondAjuste(row.ajuste) === 'TASA_VARIABLE') {
         group.estimatedCurrencies![row.moneda] = true;
         group.hasEstimated = true;
       }
@@ -160,6 +193,10 @@ export function CashFlowCalendar({
       group.currencies = getSortedCurrencies(
         Object.fromEntries(Object.entries(group.byCurrency).map(([k, v]) => [k, v.total])),
       );
+      const varSet = varSets.get(group.fecha);
+      if (varSet) {
+        group.variableTypes = sortVariableTypes(varSet);
+      }
     }
 
     return groups;
@@ -168,6 +205,8 @@ export function CashFlowCalendar({
   const yearGroups = useMemo<YearGroup[]>(() => {
     const groups: YearGroup[] = [];
     const monthTickers = new Map<string, Set<string>>();
+    const monthVarSets = new Map<string, Set<VariableNoAmountAjuste>>();
+    const yearVarSets = new Map<number, Set<VariableNoAmountAjuste>>();
 
     for (const dateGroup of dateGroups) {
       let currentYear = groups[groups.length - 1];
@@ -178,6 +217,8 @@ export function CashFlowCalendar({
           dates: [],
           totals: {},
           hasEstimated: false,
+          hasDollarLinked: false,
+          variableTypes: [],
         };
         groups.push(currentYear);
       }
@@ -196,6 +237,8 @@ export function CashFlowCalendar({
           totals: {},
           estimatedCurrencies: {},
           hasEstimated: false,
+          hasDollarLinked: false,
+          variableTypes: [],
           currencies: [],
           hasSoonPayment: false,
         };
@@ -214,12 +257,36 @@ export function CashFlowCalendar({
       }
       for (const row of dateGroup.rows) {
         tickerSet.add(row.ticker);
+        const varType = getVariableNoAmountType(row.ajuste);
+        if (varType) {
+          let mSet = monthVarSets.get(monthKey);
+          if (!mSet) {
+            mSet = new Set<VariableNoAmountAjuste>();
+            monthVarSets.set(monthKey, mSet);
+          }
+          mSet.add(varType);
+
+          let ySet = yearVarSets.get(currentYear.year);
+          if (!ySet) {
+            ySet = new Set<VariableNoAmountAjuste>();
+            yearVarSets.set(currentYear.year, ySet);
+          }
+          ySet.add(varType);
+          continue;
+        }
+
         const unifiedCurrency = normalizeSummaryCurrency(row.moneda);
         currentMonth.totals[unifiedCurrency] =
           (currentMonth.totals[unifiedCurrency] ?? 0) + row.total;
         currentYear.totals[unifiedCurrency] =
           (currentYear.totals[unifiedCurrency] ?? 0) + row.total;
-        if (isVariableAjuste(row.ajuste)) {
+
+        const isDL = isDollarLinkedAjuste(row.ajuste);
+        if (isDL) {
+          currentMonth.hasDollarLinked = true;
+          currentYear.hasDollarLinked = true;
+        }
+        if (isDL || normalizeBondAjuste(row.ajuste) === 'TASA_VARIABLE') {
           currentMonth.estimatedCurrencies[unifiedCurrency] = true;
           currentMonth.hasEstimated = true;
           currentYear.hasEstimated = true;
@@ -228,9 +295,17 @@ export function CashFlowCalendar({
     }
 
     for (const yearGroup of groups) {
+      const ySet = yearVarSets.get(yearGroup.year);
+      if (ySet) {
+        yearGroup.variableTypes = sortVariableTypes(ySet);
+      }
       for (const monthGroup of yearGroup.months) {
         monthGroup.assetCount = monthTickers.get(monthGroup.key)?.size ?? 0;
         monthGroup.currencies = getSortedCurrencies(monthGroup.totals);
+        const mSet = monthVarSets.get(monthGroup.key);
+        if (mSet) {
+          monthGroup.variableTypes = sortVariableTypes(mSet);
+        }
       }
     }
 
@@ -245,25 +320,48 @@ export function CashFlowCalendar({
   const footerTotalsData = useMemo(() => {
     const byCurrency: Record<string, CurrencyBreakdown> = {};
     const estimatedCurrencies: Record<string, boolean> = {};
-    let hasEstimated = false;
+    const variableTypesSet = new Set<VariableNoAmountAjuste>();
+    let hasDollarLinked = false;
+    let hasTasaVariable = false;
     for (const row of filteredRows) {
+      const varType = getVariableNoAmountType(row.ajuste);
+      if (varType) {
+        variableTypesSet.add(varType);
+        continue;
+      }
+
       const currency = normalizeSummaryCurrency(row.moneda);
       const entry = byCurrency[currency] ?? { renta: 0, amortizacion: 0, total: 0 };
       entry.renta += row.renta;
       entry.amortizacion += row.amortizacion;
       entry.total += row.total;
       byCurrency[currency] = entry;
-      if (isVariableAjuste(row.ajuste)) {
+
+      const isDL = isDollarLinkedAjuste(row.ajuste);
+      const isTV = normalizeBondAjuste(row.ajuste) === 'TASA_VARIABLE';
+      if (isDL) hasDollarLinked = true;
+      if (isTV) hasTasaVariable = true;
+      if (isDL || isTV) {
         estimatedCurrencies[currency] = true;
-        hasEstimated = true;
       }
     }
-    return { byCurrency, estimatedCurrencies, hasEstimated };
+    return {
+      byCurrency,
+      estimatedCurrencies,
+      variableTypes: sortVariableTypes(variableTypesSet),
+      hasDollarLinked,
+      hasTasaVariable,
+    };
   }, [filteredRows]);
 
   const footerTotals = footerTotalsData.byCurrency;
   const footerEstimatedCurrencies = footerTotalsData.estimatedCurrencies;
-  const hasAnyFilteredEstimated = footerTotalsData.hasEstimated;
+  const footerVariableNote = formatVariablePaymentsNote(footerTotalsData.variableTypes);
+  const footerHasDollarLinked = footerTotalsData.hasDollarLinked;
+  const footerHasTasaVariable = footerTotalsData.hasTasaVariable;
+  const hasAnyFooterNote = Boolean(
+    footerVariableNote || footerHasDollarLinked || footerHasTasaVariable,
+  );
 
   const footerCurrencies = getSortedCurrencies(
     Object.fromEntries(Object.entries(footerTotals).map(([k, v]) => [k, v.total])),
@@ -518,10 +616,18 @@ export function CashFlowCalendar({
                       );
                     })}
 
-                  {isTotalsExpanded && hasAnyFilteredEstimated && (
+                  {isTotalsExpanded && hasAnyFooterNote && (
                     <tr className="bg-cal-total-bg border-t border-cal-total-border/60 border-b border-b-cal-total-border">
-                      <td colSpan={2} className="px-5 py-2.5 text-[11px] text-ink-secondary">
-                        {ESTIMATED_PAYMENTS_NOTE}
+                      <td colSpan={2} className="px-5 py-2.5 space-y-0.5 text-[11px]">
+                        {footerVariableNote && (
+                          <p className="text-warning-strong">{footerVariableNote}</p>
+                        )}
+                        {footerHasDollarLinked && (
+                          <p className="text-ink-secondary">{DOLLAR_LINKED_TOTAL_NOTE}</p>
+                        )}
+                        {footerHasTasaVariable && (
+                          <p className="text-ink-secondary">{ESTIMATED_PAYMENTS_NOTE}</p>
+                        )}
                       </td>
                     </tr>
                   )}
@@ -604,7 +710,7 @@ export function CashFlowCalendar({
                                   </span>
                                 </span>
 
-                                <div className="text-right flex flex-col gap-0 shrink-0">
+                                <div className="text-right flex flex-col items-end gap-0.5 shrink-0">
                                   {monthGroup.currencies.map((currency) => (
                                     <p key={currency} className="leading-[1.2] whitespace-nowrap">
                                       <CompactAmount
@@ -621,6 +727,16 @@ export function CashFlowCalendar({
                                       />
                                     </p>
                                   ))}
+                                  {monthGroup.variableTypes.length > 0 && (
+                                    <p className="text-[10px] leading-tight text-warning-strong text-right">
+                                      {formatVariablePaymentsNote(monthGroup.variableTypes)}
+                                    </p>
+                                  )}
+                                  {monthGroup.hasDollarLinked && (
+                                    <p className="text-[10px] leading-tight text-ink-muted text-right">
+                                      {DOLLAR_LINKED_TOTAL_NOTE}
+                                    </p>
+                                  )}
                                 </div>
                               </div>
 
@@ -670,7 +786,7 @@ export function CashFlowCalendar({
                                             </div>
 
                                             <div className="flex items-center gap-1 shrink-0">
-                                              <div className="text-right flex flex-col gap-0">
+                                              <div className="text-right flex flex-col items-end gap-0.5">
                                                 {dateGroup.currencies.map((currency) => (
                                                   <p
                                                     key={currency}
@@ -690,6 +806,19 @@ export function CashFlowCalendar({
                                                     />
                                                   </p>
                                                 ))}
+                                                {dateGroup.variableTypes &&
+                                                  dateGroup.variableTypes.length > 0 && (
+                                                    <p className="text-[10px] leading-tight text-warning-strong text-right">
+                                                      {formatVariablePaymentsNote(
+                                                        dateGroup.variableTypes,
+                                                      )}
+                                                    </p>
+                                                  )}
+                                                {dateGroup.hasDollarLinked && (
+                                                  <p className="text-[10px] leading-tight text-ink-muted text-right">
+                                                    {DOLLAR_LINKED_INLINE_NOTE}
+                                                  </p>
+                                                )}
                                               </div>
                                               <ChevronRight
                                                 aria-hidden="true"
@@ -776,21 +905,35 @@ export function CashFlowCalendar({
                         </div>
                       );
                     })}
-                    {hasAnyFilteredEstimated && (
-                      <p className="pt-1 text-[11px] text-ink-secondary leading-snug">
-                        {ESTIMATED_PAYMENTS_NOTE}
-                      </p>
+                    {hasAnyFooterNote && (
+                      <div className="pt-1 space-y-0.5 text-[11px] leading-snug">
+                        {footerVariableNote && (
+                          <p className="text-warning-strong">{footerVariableNote}</p>
+                        )}
+                        {footerHasDollarLinked && (
+                          <p className="text-ink-secondary">{DOLLAR_LINKED_TOTAL_NOTE}</p>
+                        )}
+                        {footerHasTasaVariable && (
+                          <p className="text-ink-secondary">{ESTIMATED_PAYMENTS_NOTE}</p>
+                        )}
+                      </div>
                     )}
                   </div>
                 )}
               </div>
             </div>
 
-            {hasAnyFilteredEstimated && !isTotalsExpanded && (
-              <div className="border-t border-line bg-canvas px-4 md:px-5 py-2.5">
-                <p className="text-[11px] text-ink-muted leading-snug">
-                  {ESTIMATED_PAYMENTS_NOTE}
-                </p>
+            {hasAnyFooterNote && !isTotalsExpanded && (
+              <div className="border-t border-line bg-canvas px-4 md:px-5 py-2.5 space-y-0.5 text-[11px] leading-snug">
+                {footerVariableNote && (
+                  <p className="text-warning-strong">{footerVariableNote}</p>
+                )}
+                {footerHasDollarLinked && (
+                  <p className="text-ink-muted">{DOLLAR_LINKED_TOTAL_NOTE}</p>
+                )}
+                {footerHasTasaVariable && (
+                  <p className="text-ink-muted">{ESTIMATED_PAYMENTS_NOTE}</p>
+                )}
               </div>
             )}
           </>
@@ -940,10 +1083,10 @@ function MonthTableRows({
           </span>
         </td>
 
-        <td className="py-2 pl-3 pr-5 text-right align-middle whitespace-nowrap">
-          <div className="flex flex-col gap-0">
+        <td className="py-2 pl-3 pr-5 text-right align-middle">
+          <div className="flex flex-col items-end gap-0.5">
             {monthGroup.currencies.map((currency) => (
-              <p key={currency} className="leading-[1.2]">
+              <p key={currency} className="leading-[1.2] whitespace-nowrap">
                 <CompactAmount
                   value={monthGroup.totals[currency]}
                   currency={currency}
@@ -956,6 +1099,16 @@ function MonthTableRows({
                 />
               </p>
             ))}
+            {monthGroup.variableTypes.length > 0 && (
+              <p className="text-[10px] leading-tight text-warning-strong">
+                {formatVariablePaymentsNote(monthGroup.variableTypes)}
+              </p>
+            )}
+            {monthGroup.hasDollarLinked && (
+              <p className="text-[10px] leading-tight text-ink-muted">
+                {DOLLAR_LINKED_TOTAL_NOTE}
+              </p>
+            )}
           </div>
         </td>
       </tr>
@@ -1004,11 +1157,11 @@ function MonthTableRows({
                 </div>
               </td>
 
-              <td className="py-2.5 pl-3 pr-5 text-right align-middle whitespace-nowrap">
+              <td className="py-2.5 pl-3 pr-5 text-right align-middle">
                 <div className="inline-flex items-center justify-end gap-1.5">
-                  <div className="flex flex-col gap-0">
+                  <div className="flex flex-col items-end gap-0.5">
                     {dateGroup.currencies.map((currency) => (
-                      <p key={currency} className="leading-[1.2]">
+                      <p key={currency} className="leading-[1.2] whitespace-nowrap">
                         <CompactAmount
                           value={dateGroup.byCurrency[currency].total}
                           currency={currency}
@@ -1021,6 +1174,16 @@ function MonthTableRows({
                         />
                       </p>
                     ))}
+                    {dateGroup.variableTypes && dateGroup.variableTypes.length > 0 && (
+                      <p className="text-[10px] leading-tight text-warning-strong">
+                        {formatVariablePaymentsNote(dateGroup.variableTypes)}
+                      </p>
+                    )}
+                    {dateGroup.hasDollarLinked && (
+                      <p className="text-[10px] leading-tight text-ink-muted">
+                        {DOLLAR_LINKED_INLINE_NOTE}
+                      </p>
+                    )}
                   </div>
                   <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 text-ink-dim shrink-0" />
                 </div>

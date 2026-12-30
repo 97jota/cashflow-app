@@ -4,6 +4,8 @@ import { X } from 'lucide-react';
 import type { BondsCatalog, PortfolioPosition, WholesaleFxRate } from '../types';
 import {
   computeCashFlows,
+  DOLLAR_LINKED_INLINE_NOTE,
+  DOLLAR_LINKED_TOTAL_NOTE,
   ESTIMATED_PAYMENTS_NOTE,
   formatAmountMaybeEstimated,
   formatDateAR,
@@ -11,7 +13,10 @@ import {
   formatNominales,
   formatRelativeDays,
   formatWholesaleFxRef,
-  isVariableAjuste,
+  getVariablePaymentLabel,
+  isDollarLinkedAjuste,
+  isVariableNoAmountAjuste,
+  normalizeBondAjuste,
 } from '../utils/cashflow';
 import { AjusteBadge } from './AjusteBadge';
 
@@ -73,9 +78,12 @@ export function AssetCashFlowModal({
   if (!position) return null;
 
   const currency = bond?.moneda || 'USD';
-  const isEstimated = isVariableAjuste(bond?.ajuste);
-  const hasTcApplied = rows.some((row) => row.tcApplied);
-  const fxRefLine = hasTcApplied ? formatWholesaleFxRef(wholesaleFx) : null;
+  const isVarNoAmount = isVariableNoAmountAjuste(bond?.ajuste);
+  const variableLabel = isVarNoAmount ? getVariablePaymentLabel(bond?.ajuste) : null;
+  const isDL = isDollarLinkedAjuste(bond?.ajuste);
+  const isTasaVariable = normalizeBondAjuste(bond?.ajuste) === 'TASA_VARIABLE';
+  const isEstimated = !isVarNoAmount && (isDL || isTasaVariable);
+  const fxRefLine = isDL ? formatWholesaleFxRef(wholesaleFx) : null;
   const paymentsLabel = rows.length === 1 ? '1 pago futuro' : `${rows.length} pagos futuros`;
 
   return createPortal(
@@ -168,7 +176,7 @@ export function AssetCashFlowModal({
               const isSoon = row.daysUntil <= 30;
               return (
                 <li key={row.id} className="px-5 py-3.5 space-y-1">
-                  <div className="flex items-baseline justify-between gap-3">
+                  <div className="flex items-start justify-between gap-3">
                     <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 min-w-0">
                       <span className="font-mono tabular-nums text-sm font-semibold text-ink">
                         {formatDateAR(row.fecha)}
@@ -181,41 +189,56 @@ export function AssetCashFlowModal({
                       )}
                     </div>
 
-                    <span
-                      className={`font-mono tabular-nums text-sm font-semibold whitespace-nowrap shrink-0 ${
-                        isSoon ? 'text-accent-text' : 'text-ink'
-                      }`}
-                    >
-                      {formatMoneyMaybeEstimated(row.total, currency, isEstimated)}
-                    </span>
+                    {variableLabel ? (
+                      <span className="inline-flex items-center rounded-md border border-warning-border bg-warning-bg px-2 py-0.5 text-[11px] font-medium text-warning-strong leading-tight text-right shrink-0">
+                        {variableLabel}
+                      </span>
+                    ) : (
+                      <div className="flex flex-col items-end shrink-0 leading-tight">
+                        <span
+                          className={`font-mono tabular-nums text-sm font-semibold whitespace-nowrap ${
+                            isSoon ? 'text-accent-text' : 'text-ink'
+                          }`}
+                        >
+                          {formatMoneyMaybeEstimated(row.total, currency, isEstimated)}
+                        </span>
+                        {isDL && (
+                          <span className="mt-0.5 text-[10px] text-ink-muted">
+                            {DOLLAR_LINKED_INLINE_NOTE}
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-muted">
-                    <span>
-                      Renta{' '}
-                      <span
-                        className={`font-mono tabular-nums ${
-                          row.renta > 0 ? 'text-ink-bright' : 'text-ink-dim'
-                        }`}
-                      >
-                        {formatAmountMaybeEstimated(row.renta, isEstimated && row.renta > 0)}
+                  {!variableLabel && (
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-muted">
+                      <span>
+                        Renta{' '}
+                        <span
+                          className={`font-mono tabular-nums ${
+                            row.renta > 0 ? 'text-ink-bright' : 'text-ink-dim'
+                          }`}
+                        >
+                          {formatAmountMaybeEstimated(row.renta, isEstimated && row.renta > 0)}
+                        </span>
                       </span>
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span>
-                      Amortización{' '}
-                      <span
-                        className={`font-mono tabular-nums ${
-                          row.amortizacion > 0 ? 'text-ink-bright' : 'text-ink-dim'
-                        }`}
-                      >
-                        {formatAmountMaybeEstimated(
-                          row.amortizacion,
-                          isEstimated && row.amortizacion > 0,
-                        )}
+                      <span aria-hidden="true">·</span>
+                      <span>
+                        Amortización{' '}
+                        <span
+                          className={`font-mono tabular-nums ${
+                            row.amortizacion > 0 ? 'text-ink-bright' : 'text-ink-dim'
+                          }`}
+                        >
+                          {formatAmountMaybeEstimated(
+                            row.amortizacion,
+                            isEstimated && row.amortizacion > 0,
+                          )}
+                        </span>
                       </span>
-                    </span>
-                  </div>
+                    </div>
+                  )}
                 </li>
               );
             })}
@@ -225,45 +248,65 @@ export function AssetCashFlowModal({
         {/* Fixed footer totals + close button */}
         <div className="border-t border-line-strong bg-surface-alt px-5 py-3.5 space-y-3 shrink-0 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:pb-3.5">
           {rows.length > 0 && (
-            <div className="space-y-1">
-              <div className="flex items-baseline justify-between gap-3">
+            variableLabel ? (
+              <div className="flex items-center justify-between gap-3">
                 <span className="text-xs font-semibold text-ink-bright">Total a cobrar</span>
-                <span className="font-mono tabular-nums text-base font-bold text-accent-text">
-                  {formatMoneyMaybeEstimated(totals.total, currency, isEstimated)}
+                <span className="text-xs font-medium text-warning-strong text-right">
+                  {variableLabel}
                 </span>
               </div>
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-muted">
-                <span>
-                  Total Renta{' '}
-                  <span className="font-mono tabular-nums text-ink-secondary">
-                    {formatMoneyMaybeEstimated(totals.renta, currency, isEstimated && totals.renta > 0)}
+            ) : (
+              <div className="space-y-1">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="text-xs font-semibold text-ink-bright">Total a cobrar</span>
+                  <span className="font-mono tabular-nums text-base font-bold text-accent-text">
+                    {formatMoneyMaybeEstimated(totals.total, currency, isEstimated)}
                   </span>
-                </span>
-                <span aria-hidden="true">·</span>
-                <span>
-                  Total Amortización{' '}
-                  <span className="font-mono tabular-nums text-ink-secondary">
-                    {formatMoneyMaybeEstimated(
-                      totals.amortizacion,
-                      currency,
-                      isEstimated && totals.amortizacion > 0,
-                    )}
-                  </span>
-                </span>
-              </div>
-              {isEstimated && (
-                <div className="pt-1 space-y-0.5">
-                  <p className="text-[11px] text-ink-muted leading-snug">
-                    {ESTIMATED_PAYMENTS_NOTE}
-                  </p>
-                  {fxRefLine && (
-                    <p className="text-[11px] text-ink-muted leading-snug tabular-nums">
-                      {fxRefLine}
-                    </p>
-                  )}
                 </div>
-              )}
-            </div>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-muted">
+                  <span>
+                    Total Renta{' '}
+                    <span className="font-mono tabular-nums text-ink-secondary">
+                      {formatMoneyMaybeEstimated(
+                        totals.renta,
+                        currency,
+                        isEstimated && totals.renta > 0,
+                      )}
+                    </span>
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    Total Amortización{' '}
+                    <span className="font-mono tabular-nums text-ink-secondary">
+                      {formatMoneyMaybeEstimated(
+                        totals.amortizacion,
+                        currency,
+                        isEstimated && totals.amortizacion > 0,
+                      )}
+                    </span>
+                  </span>
+                </div>
+                {(isDL || isTasaVariable) && (
+                  <div className="pt-1 space-y-0.5">
+                    {isDL && (
+                      <p className="text-[11px] text-ink-muted leading-snug">
+                        {DOLLAR_LINKED_TOTAL_NOTE}
+                      </p>
+                    )}
+                    {isTasaVariable && (
+                      <p className="text-[11px] text-ink-muted leading-snug">
+                        {ESTIMATED_PAYMENTS_NOTE}
+                      </p>
+                    )}
+                    {fxRefLine && (
+                      <p className="text-[11px] text-ink-muted leading-snug tabular-nums">
+                        {fxRefLine}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )
           )}
 
           <button

@@ -1,14 +1,20 @@
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
-import type { CashFlowRow, WholesaleFxRate } from '../types';
+import type { CashFlowRow, VariableNoAmountAjuste, WholesaleFxRate } from '../types';
 import {
+  DOLLAR_LINKED_INLINE_NOTE,
+  DOLLAR_LINKED_TOTAL_NOTE,
   ESTIMATED_PAYMENTS_NOTE,
   formatDateAR,
   formatNominales,
   formatRelativeDays,
+  formatVariablePaymentsNote,
   formatWholesaleFxRef,
-  isVariableAjuste,
+  getVariablePaymentLabel,
+  isDollarLinkedAjuste,
+  isVariableNoAmountAjuste,
+  normalizeBondAjuste,
 } from '../utils/cashflow';
 import {
   AjusteBadge,
@@ -32,6 +38,8 @@ export interface DateGroup {
   currencies: string[];
   estimatedCurrencies?: Record<string, boolean>;
   hasEstimated?: boolean;
+  hasDollarLinked?: boolean;
+  variableTypes?: VariableNoAmountAjuste[];
 }
 
 interface DateDetailModalProps {
@@ -68,8 +76,14 @@ export function DateDetailModal({ group, wholesaleFx = null, onClose }: DateDeta
 
   const isSoon = group.daysUntil <= 30;
   const formattedDate = formatDateAR(group.fecha);
-  const hasTcApplied = group.rows.some((row) => row.tcApplied);
-  const fxRefLine = hasTcApplied ? formatWholesaleFxRef(wholesaleFx) : null;
+  const hasDollarLinked =
+    Boolean(group.hasDollarLinked) || group.rows.some((row) => isDollarLinkedAjuste(row.ajuste));
+  const hasTasaVariable = group.rows.some(
+    (row) => normalizeBondAjuste(row.ajuste) === 'TASA_VARIABLE',
+  );
+  const variableTypes = group.variableTypes ?? [];
+  const variableNote = formatVariablePaymentsNote(variableTypes);
+  const fxRefLine = hasDollarLinked ? formatWholesaleFxRef(wholesaleFx) : null;
   const assetCountLabel =
     group.rows.length === 1 ? '1 activo' : `${group.rows.length} activos`;
 
@@ -138,21 +152,27 @@ export function DateDetailModal({ group, wholesaleFx = null, onClose }: DateDeta
             <div className="min-w-0 flex-1">
               <p className="text-xs font-medium text-ink-secondary">Total del día</p>
               <div className="mt-1.5 space-y-1.5">
-                {group.currencies.map((currency) => {
-                  const sums = group.byCurrency[currency];
-                  const isCurrencyEstimated = Boolean(group.estimatedCurrencies?.[currency]);
-                  return (
-                    <div key={currency} className="leading-tight">
-                      <CompactAmount
-                        value={sums.total}
-                        currency={currency}
-                        isEstimated={isCurrencyEstimated}
-                        numberClassName="font-mono tabular-nums text-xl font-semibold text-accent-text"
-                        currencyClassName="ml-1.5 font-sans text-xs font-normal text-ink-muted"
-                      />
-                    </div>
-                  );
-                })}
+                {group.currencies.length > 0 ? (
+                  group.currencies.map((currency) => {
+                    const sums = group.byCurrency[currency];
+                    const isCurrencyEstimated = Boolean(group.estimatedCurrencies?.[currency]);
+                    return (
+                      <div key={currency} className="leading-tight">
+                        <CompactAmount
+                          value={sums.total}
+                          currency={currency}
+                          isEstimated={isCurrencyEstimated}
+                          numberClassName="font-mono tabular-nums text-xl font-semibold text-accent-text"
+                          currencyClassName="ml-1.5 font-sans text-xs font-normal text-ink-muted"
+                        />
+                      </div>
+                    );
+                  })
+                ) : (
+                  <p className="text-sm font-medium text-warning-strong">
+                    Sin monto fijo calculado
+                  </p>
+                )}
               </div>
             </div>
 
@@ -164,11 +184,21 @@ export function DateDetailModal({ group, wholesaleFx = null, onClose }: DateDeta
               </div>
             )}
           </div>
-          {group.hasEstimated && (
+          {(variableNote || hasDollarLinked || hasTasaVariable) && (
             <div className="mt-2.5 space-y-0.5">
-              <p className="text-[11px] text-ink-muted leading-snug">
-                {ESTIMATED_PAYMENTS_NOTE}
-              </p>
+              {variableNote && (
+                <p className="text-[11px] text-warning-strong leading-snug">{variableNote}</p>
+              )}
+              {hasDollarLinked && (
+                <p className="text-[11px] text-ink-muted leading-snug">
+                  {DOLLAR_LINKED_TOTAL_NOTE}
+                </p>
+              )}
+              {hasTasaVariable && (
+                <p className="text-[11px] text-ink-muted leading-snug">
+                  {ESTIMATED_PAYMENTS_NOTE}
+                </p>
+              )}
               {fxRefLine && (
                 <p className="text-[11px] text-ink-muted leading-snug tabular-nums">
                   {fxRefLine}
@@ -191,7 +221,11 @@ export function DateDetailModal({ group, wholesaleFx = null, onClose }: DateDeta
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-line"
         >
           {group.rows.map((row) => {
-            const isRowEstimated = isVariableAjuste(row.ajuste);
+            const isVarNoAmount = isVariableNoAmountAjuste(row.ajuste);
+            const variableLabel = isVarNoAmount ? getVariablePaymentLabel(row.ajuste) : null;
+            const isDL = isDollarLinkedAjuste(row.ajuste);
+            const isRowEstimated =
+              !isVarNoAmount && (isDL || normalizeBondAjuste(row.ajuste) === 'TASA_VARIABLE');
             const nominalesLabel =
               row.nominales === 1
                 ? '1 nominal'
@@ -210,18 +244,36 @@ export function DateDetailModal({ group, wholesaleFx = null, onClose }: DateDeta
                       </span>
                       <span className="text-xs text-ink-muted">{row.tipo}</span>
                     </div>
+                    {row.nombre && row.nombre !== row.ticker && (
+                      <p className="mt-0.5 text-xs text-ink-secondary leading-snug">
+                        {row.nombre}
+                      </p>
+                    )}
                     <p className="mt-1 text-xs text-ink-muted tabular-nums">{nominalesLabel}</p>
                   </div>
 
-                  <div className="shrink-0 text-right leading-tight pt-0.5">
-                    <CompactAmount
-                      value={row.total}
-                      currency={row.moneda}
-                      isEstimated={isRowEstimated}
-                      align="right"
-                      numberClassName="font-mono tabular-nums text-sm font-semibold text-ink"
-                      currencyClassName="ml-1 font-sans text-[11px] font-normal text-ink-muted"
-                    />
+                  <div className="shrink-0 text-right leading-tight pt-0.5 max-w-[52%]">
+                    {variableLabel ? (
+                      <span className="inline-flex items-center rounded-md border border-warning-border bg-warning-bg px-2 py-1 text-[11px] font-medium text-warning-strong leading-tight text-right">
+                        {variableLabel}
+                      </span>
+                    ) : (
+                      <div className="flex flex-col items-end gap-0.5">
+                        <CompactAmount
+                          value={row.total}
+                          currency={row.moneda}
+                          isEstimated={isRowEstimated}
+                          align="right"
+                          numberClassName="font-mono tabular-nums text-sm font-semibold text-ink"
+                          currencyClassName="ml-1 font-sans text-[11px] font-normal text-ink-muted"
+                        />
+                        {isDL && (
+                          <span className="text-[10px] text-ink-muted leading-tight">
+                            {DOLLAR_LINKED_INLINE_NOTE}
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               </li>
